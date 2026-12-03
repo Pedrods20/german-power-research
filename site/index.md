@@ -256,11 +256,11 @@ ${share(closing(stackLast))} in ${stackLast}.
 
 ## Author
 
-Pedro Cabral, power market analyst covering Brazil, Chile and Argentina. This
-independent project applies the same work on fundamentals and price formation to
-the German market.
+Pedro Cabral, power market analyst covering Brazil, Chile and Argentina, with
+independent research on the Dutch and German markets. Hands-on experience in PPA
+negotiation and energy procurement for data centres.
 
-[Research repository](https://github.com/Pedrods20/german-power-research) · [GitHub profile](https://github.com/Pedrods20)
+[All projects](https://pedrods20.github.io/) · [Research repository](https://github.com/Pedrods20/german-power-research) · [GitHub profile](https://github.com/Pedrods20)
 
 ---
 

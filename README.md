@@ -35,7 +35,7 @@ Results are retrospective, on history inspected during development; the prospect
 
 ## Author
 
-Pedro Cabral, power market analyst covering Brazil, Chile and Argentina. This independent project applies the same work on fundamentals and price formation to the German market. [GitHub](https://github.com/Pedrods20)
+Pedro Cabral, power market analyst covering Brazil, Chile and Argentina, with independent research on the Dutch and German markets. Hands-on experience in PPA negotiation and energy procurement for data centres. [GitHub](https://github.com/Pedrods20)
 
 <details>
 <summary>Reproduce</summary>
