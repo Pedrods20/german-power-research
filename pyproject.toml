@@ -54,7 +54,13 @@ ignore = ["E501"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
-filterwarnings = ["error::DeprecationWarning"]
+filterwarnings = [
+    "error::DeprecationWarning",
+    # polars 2.0 deprecated qcut. The published battery-study bins were produced
+    # with it and `gpa export --check` confirms them under polars 2.x, so the
+    # warning is tolerated until a migration to bin_quantiles is verified.
+    "ignore:`qcut` is deprecated:DeprecationWarning",
+]
 
 [tool.mypy]
 python_version = "3.11"
