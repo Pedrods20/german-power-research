@@ -2,7 +2,7 @@
 
 Day-ahead price shape, forecasting and battery arbitrage in Germany–Luxembourg (DE-LU), 2019–2026.
 
-**[Read the research note](https://pedrods20.github.io/german-power-research/)** · [Forecast](https://pedrods20.github.io/german-power-research/forecast) · [Storage](https://pedrods20.github.io/german-power-research/battery) · [Methodology](https://pedrods20.github.io/german-power-research/methodology)
+**[Read the research note](https://pedrods20.github.io/german-power-research/)** · [Forecast](https://pedrods20.github.io/german-power-research/forecast) · [Storage](https://pedrods20.github.io/german-power-research/battery) · [Methodology](https://pedrods20.github.io/german-power-research/methodology) · [All projects](https://pedrods20.github.io/)
 
 ![Mean DE-LU day-ahead price by hour, indexed to each year's average, 2019, 2025 and 2026: midday fell below the night and the evening became the peak](docs/price-shape.png)
 

@@ -33,7 +33,8 @@ main.observablehq p code, main.observablehq li code { overflow-wrap: anywhere; }
   header: "",
   footer: ({ path }) =>
     `Built from primary system-operator data. ` +
-    `<a href="https://github.com/Pedrods20/german-power-research">Source and methodology on GitHub</a>.`,
+    `<a href="https://github.com/Pedrods20/german-power-research">Source and methodology on GitHub</a> · ` +
+    `<a href="https://pedrods20.github.io/">All projects</a>.`,
 
   // Project pages are served under /<repository>/.
   base: process.env.GPA_BASE_PATH ?? "/",
