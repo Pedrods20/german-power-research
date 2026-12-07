@@ -70,19 +70,23 @@ const sens = [...await FileAttachment("data/battery_sensitivities.parquet").parq
 const base4 = sens.find((d) => d.strategy === "ridge" && d.energy_mwh === 4 && d.scenario === "base");
 ```
 
-In German day-ahead arbitrage, the recurring solar-driven price shape carries
-most of the value, and a price forecast earns on the days that shape breaks. This
-note measures the shape in Germany–Luxembourg (DE-LU) prices, values it for a
-battery against simple rules and the balancing markets, and tests what a
-forecast made at the auction gate adds.
+A rule that repeats the last similar day captured most of the simulated
+day-ahead margin available to a four-hour battery in Germany–Luxembourg (DE-LU).
+A price forecast added value mainly on days when the daily price pattern
+departed from recent experience.
 
-**4-hour battery:** a rule that repeats the last similar day captured
-**${pct(100 * captureFirst.naive / captureFirst.perfect)} → ${pct(100 * captureLast.naive / captureLast.perfect)}**
-of the perfect-foresight margin (${captureFirst.year} → ${captureLast.year} YTD) ·
-**${share(atypical.incremental_share)}** of the forecast's gain comes from the most
-atypical fifth of days · day-ahead arbitrage earned
-**${share(closing("2021"))} → ${share(closing(stackLast))}** of what aFRR capacity paid
-(2021 → ${stackLast})
+- **The simple rule sets a high benchmark.** It captured
+  **${pct(100 * captureLast.naive / captureLast.perfect)}** of the margin attainable
+  with advance knowledge of realised prices in ${captureLast.year} to date,
+  compared with **${pct(100 * captureFirst.naive / captureFirst.perfect)}** in
+  ${captureFirst.year}.
+- **The forecast's contribution is concentrated.** The fifth of days with the
+  most atypical realised price patterns accounted for
+  **${share(atypical.incremental_share)}** of the forecast's incremental gross margin.
+  Identifying those days requires realised prices.
+- **Balancing capacity remains a separate benchmark.** Simulated day-ahead
+  arbitrage margin rose from **${share(closing("2021"))}** of aFRR capacity payments
+  in 2021 to **${share(closing(stackLast))}** in ${stackLast}.
 
 **Price shape, ${first.year} → ${last.year} YTD:** on-peak premium **EUR
 ${num(first.spread)} → ${num(last.spread)}/MWh** · daily price range
@@ -118,10 +122,10 @@ forecast.
 
 ## 2. The forecast earns when the shape breaks
 
-A per-hour Ridge regression, using only what is known at the 12:00 auction gate
-on the day before delivery, cuts the mean absolute price error by
+A per-hour Ridge regression, using inputs lagged to the 12:00 auction gate
+on the day before delivery, reduced mean absolute price error by
 ${num(run.best_skill_vs_best_baseline_pct)}% against the best naive forecast and
-picks the day's cheapest and dearest hours more often. For the 4-hour battery that
+picked the day's cheapest and dearest hours more often. For the 4-hour battery that
 is worth about EUR ${eur(base4.incremental_vs_best_naive_eur_mw / (base4.days / 365.25))}/MW
 a year over the simple rule, ${share(base4.incremental_vs_best_naive_eur_mw / base4.profit_eur)}
 of the battery's gross margin.
@@ -130,11 +134,11 @@ On the
 ${share(d3.sum(typicalDays, (d) => d.day_share))} of days whose shape was most
 typical, Ridge **loses** to the simple rule; the most atypical fifth of days
 carries **${share(atypical.incremental_share)}** of its gain. Negative-price days
-are not where it earns. Where it will earn is visible at the auction gate: the
-fifth of days on which Ridge's schedule expected most over the simple rule's
-carries **${share(disagrees.incremental_share)}** of its gain. A switch that
-follows the shape and trades on the forecast only on those days adds nothing,
-because Ridge already follows the shape when the two agree.
+were not the main source of gains. Before the auction, the forecast provides a
+separate signal. The fifth of days on which Ridge projected the largest
+advantage over the simple rule accounted for
+**${share(disagrees.incremental_share)}** of the historical gain. Switching to
+Ridge only when the schedules disagreed did not improve on using Ridge daily.
 
 [Forecast evidence](./forecast) · [Storage value](./battery)
 

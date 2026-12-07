@@ -4,10 +4,10 @@ title: Storage value
 
 # Battery dispatch: margins and forecast value
 
-A 1 MW battery is scheduled each day from a forecast made at the 12:00 D-1 gate
-and settled against realised DE-LU day-ahead prices. The same battery is also run
-on three simple rules that need no model. The difference between them is what
-the forecast is worth.
+A simple scheduling rule captures most of the simulated day-ahead margin for a
+1 MW battery in Germany–Luxembourg. This analysis measures the additional margin
+from using a price forecast to schedule the battery at the 12:00 auction
+deadline on the day before delivery.
 
 ```js
 const summary = [...await FileAttachment("data/battery_summary.parquet").parquet()];
@@ -79,25 +79,21 @@ const sampleDate = d3.max(sample, (d) => String(d.local_date));
 
 ## Result
 
-For the ${duration}-hour battery, Ridge earns **EUR
-${euro(headline.incremental_vs_best_naive_eur_mw / sampleYears)}/MW a year** more
-than the best simple rule, **${name(headline.best_naive)}**: EUR
-${euro(headline.mean_daily_incremental_eur_mw)}/MW on an average day, or
-${pct(headline.incremental_vs_best_naive_eur_mw / baselineValue)} more margin. The
-paired 95% interval is EUR ${euro(headline.ci_low_eur_mw / sampleYears)}–${euro(headline.ci_high_eur_mw / sampleYears)}/MW
-a year. The sample covers **${batteryDays} days**, ${headline.sample_start} to
-${headline.sample_end}; the annual figures are averages over it, not
-projections.
+In the retrospective test, Ridge added
+**${pct(headline.incremental_vs_best_naive_eur_mw / baselineValue)}** to the
+simulated gross margin of the ${duration}-hour battery compared with the
+best-performing simple rule over the sample, **${name(headline.best_naive)}**.
+That is **EUR ${euro(headline.incremental_vs_best_naive_eur_mw / sampleYears)}/MW
+per year** or EUR ${euro(headline.mean_daily_incremental_eur_mw)}/MW per day.
+The paired 95% interval is EUR
+${euro(headline.ci_low_eur_mw / sampleYears)}–${euro(headline.ci_high_eur_mw / sampleYears)}/MW
+per year, based on ${batteryDays} days from ${headline.sample_start} to
+${headline.sample_end}.
 
-Most of the margin does not need a forecast. Repeating the daily shape earns the
-bulk of it, and the forecast adds a thin layer on days when the shape changes.
-The best simple rule is ranked over the whole sample, in hindsight; all three are
-shown.
-
-These are **simulated day-ahead arbitrage margins under the stated
-assumptions**, not a revenue estimate for a real battery. They exclude operating,
-degradation and capital costs, which lower returns, and intraday and balancing
-revenue, which a real battery would add.
+These annualised historical margins cover day-ahead arbitrage before operating,
+degradation and capital costs. Intraday and balancing revenues are outside this
+calculation. The three simple rules are shown below and the benchmark is ranked
+after observing the full sample.
 
 ```js
 renderTable("battery-scoreboard", summary.filter(asset).map((d) => ({
@@ -216,15 +212,17 @@ Plot.plot({
 })
 ```
 
-Surprise is judged after the fact; disagreement is known before the auction. The
-fifth of days on which Ridge's schedule expected most over the simple rule's
-carries **${pct(disagrees.incremental_share)}** of its gain; on the fifth where they
-agree most, the two earn within EUR
-${Math.abs(agrees.mean_daily_incremental_eur_mw).toFixed(1)}/MW a day of each other. The forecast already behaves as the switch a desk might build: it
-follows the recurring shape unless it sees a reason not to. A rule that kept the
-simple schedule and traded on Ridge only above a disagreement threshold, refitted
-each day on days already settled, ended within 0.1% of Ridge's margin on every
-battery size (2021–2026), so it adds nothing.
+Realised prices identify atypical days after delivery. Before the auction, the
+operator can compare the two schedules using the forecast. In the historical
+test, the fifth of days on which Ridge projected the largest advantage accounted
+for **${pct(disagrees.incremental_share)}** of its gain. In the fifth where the
+schedules agreed most, their margins differed by about EUR
+${Math.abs(agrees.mean_daily_incremental_eur_mw).toFixed(1)}/MW per day on average.
+
+A switching rule kept the simple schedule unless the projected advantage of
+Ridge exceeded a threshold. The threshold was refitted each day using settled
+prices. Across all battery sizes, the switching rule finished within 0.1% of the
+margin from using Ridge daily (2021–2026).
 
 ## How a forecast becomes a decision
 
@@ -529,9 +527,9 @@ grid-scale storage would shrink the spread itself, not just the forecast's edge.
   before dispatch.
 - **Revenue stack:** a German battery can also trade continuous intraday and
   sell balancing capacity and energy (FCR, aFRR and mFRR, tendered through
-  [regelleistung.net](https://www.regelleistung.net/)). Those markets are not
-  modelled, nor is the trade-off that capacity committed to balancing cannot
-  arbitrage at the same time.
+  [regelleistung.net](https://www.regelleistung.net/)). The study compares published FCR and aFRR capacity payments with
+  day-ahead margins. It excludes balancing activation energy, continuous
+  intraday trading and joint optimisation of energy and reserves.
 - **Evidence:** retrospective, on history inspected during development.
   Historical inputs carry provider revisions. Market impact, imbalance
   settlement, capital costs and financing are not modelled. See the

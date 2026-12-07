@@ -4,12 +4,12 @@ title: Forecast evidence
 
 # Day-ahead forecasting: accuracy and limits
 
-Five models forecast the hourly DE-LU day-ahead price using only what a bidder
-knows when the order book closes at 12:00 on the day before delivery. Per-hour
-Ridge regression is the most accurate overall and holds up best in the tail
-hours that drive storage value. The more complex pooled LightGBM model is close
-in ordinary hours but breaks down in negative-price and scarcity hours: model
-complexity did not buy tail performance.
+Hourly Ridge regression recorded the lowest overall mean absolute error of five
+models in the retrospective Germany–Luxembourg day-ahead comparison. It also
+outperformed the pooled LightGBM model in negative-price and scarcity hours,
+which matter for battery scheduling. The benchmark uses inputs lagged to the
+12:00 auction deadline on the day before delivery. Historical data include
+provider revisions.
 
 ```js
 const metadata = await FileAttachment("data/forecast.json").json();
