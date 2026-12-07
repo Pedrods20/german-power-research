@@ -137,8 +137,10 @@ carries **${share(atypical.incremental_share)}** of its gain. Negative-price day
 were not the main source of gains. Before the auction, the forecast provides a
 separate signal. The fifth of days on which Ridge projected the largest
 advantage over the simple rule accounted for
-**${share(disagrees.incremental_share)}** of the historical gain. Switching to
-Ridge only when the schedules disagreed did not improve on using Ridge daily.
+**${share(disagrees.incremental_share)}** of the historical gain. A switching
+rule used Ridge only when its projected advantage exceeded a threshold.
+Across the battery sizes tested, its margin was within 0.1% of the margin
+from using Ridge daily.
 
 [Forecast evidence](./forecast) · [Storage value](./battery)
 
