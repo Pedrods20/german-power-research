@@ -1,0 +1,8 @@
+{
+  "attempt_id": "gh-49655679772-1-naive_previous_week",
+  "delivery_date": "2026-12-16",
+  "model": "naive_previous_week",
+  "origin": "schedule",
+  "started_at": "2026-12-15T21:48:36.526716+00:00",
+  "zone": "DE-LU"
+}
