@@ -4,6 +4,8 @@ title: Market view
 
 # German power: price shape and battery value
 
+[One-page brief (PDF)](https://pedrocabral.io/fichas/german-power-prices-batteries.pdf)
+
 ```js
 const yearly = [...await FileAttachment("data/capacity_price_yearly.parquet").parquet()]
   .filter((d) => d.zone === "DE-LU")
@@ -20,11 +22,6 @@ const ridgeArm = ledgerStatus.arms.find((d) => d.model === "ridge");
 const ledgerDate = ledgerStatus.as_of ? ledgerStatus.as_of.slice(0, 10) : "this build";
 const yearlyCap = capacity.filter((d) => d.time_step === "yearly" && !d.is_planned);
 const capAt = (technology, period) => yearlyCap.find((d) => d.technology === technology && String(d.period) === period);
-const fleetHours = (period) => {
-  const power = capAt("Battery storage (power)", period);
-  const energy = capAt("Battery storage (capacity)", period);
-  return power && energy && power.value ? energy.value / power.value : null;
-};
 const first = yearly[0];
 const last = yearly[yearly.length - 1];
 const latestFull = yearly[yearly.length - 2];
@@ -37,7 +34,8 @@ const eur = (v) => v.toLocaleString("en", {maximumFractionDigits: 0});
 const num = (v) => v.toFixed(1);
 const pct = (v) => `${v.toFixed(0)}%`;
 const share = (v) => pct(100 * v);
-const rate = (v) => v.toFixed(2);
+const rate = (v) => `${num(100 * v)}%`;
+const signedPrice = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`;
 ```
 
 ```js
@@ -68,6 +66,10 @@ const fleetGw = capAt("Battery storage (power)", last.year).value;
 const run = (await FileAttachment("data/forecast.json").json()).runs.find((d) => d.zone === "DE-LU");
 const sens = [...await FileAttachment("data/battery_sensitivities.parquet").parquet()];
 const base4 = sens.find((d) => d.strategy === "ridge" && d.energy_mwh === 4 && d.scenario === "base");
+const similar4 = sens.find((d) => d.strategy === "naive_similar_day" && d.energy_mwh === 4 && d.scenario === "base");
+const scoreRows = [...await FileAttachment("data/forecast_scores.parquet").parquet()]
+  .filter((d) => d.scope === "overall" && String(d.zone) === "DE-LU");
+const maeOf = (model) => scoreRows.find((d) => d.model === model).mae;
 ```
 
 A rule that repeats the last similar day captured most of the simulated
@@ -77,7 +79,7 @@ departed from recent experience.
 
 - **The simple rule sets a high benchmark.** It captured
   **${pct(100 * captureLast.naive / captureLast.perfect)}** of the margin attainable
-  with advance knowledge of realised prices in ${captureLast.year} to date,
+  with advance knowledge of realised prices in ${captureLast.year} (through 12 September),
   compared with **${pct(100 * captureFirst.naive / captureFirst.perfect)}** in
   ${captureFirst.year}.
 - **The forecast's contribution is concentrated.** The fifth of days with the
@@ -86,14 +88,16 @@ departed from recent experience.
   Identifying those days requires realised prices.
 - **Balancing capacity remains a separate benchmark.** Simulated day-ahead
   arbitrage margin rose from **${share(closing("2021"))}** of aFRR capacity payments
-  in 2021 to **${share(closing(stackLast))}** in ${stackLast}.
+  in 2021 to **${share(closing(stackLast))}** in ${stackLast} (through 12 September).
 
-**Price shape, ${first.year} → ${last.year} YTD:** on-peak premium **EUR
-${num(first.spread)} → ${num(last.spread)}/MWh** · daily price range
-**${pct(first.intraday_spread_pct_of_price)} → ${pct(last.intraday_spread_pct_of_price)}**
-of the average price · solar capture rate **${rate(first.solar_capture_rate)} →
-${rate(last.solar_capture_rate)}** · negative-price hours **${num(first.negative_pct)}%
-→ ${num(last.negative_pct)}%**
+- **Day-ahead prices (${first.year} and ${last.year} through ${priceEnd}).** The
+  on-peak minus off-peak spread moved from **${signedPrice(first.spread)} to
+  ${signedPrice(last.spread)} EUR/MWh**. The average daily high–low range widened
+  from **${num(first.intraday_spread_pct_of_price)}% to ${num(last.intraday_spread_pct_of_price)}%**
+  of baseload. Negative-price hours rose from **${num(first.negative_pct)}% to ${num(last.negative_pct)}%**.
+- **Solar capture (${first.year} and ${last.year} through ${solarEnd}).** Solar’s
+  generation-weighted price fell from **${rate(first.solar_capture_rate)} to
+  ${rate(last.solar_capture_rate)}** of the average day-ahead price.
 
 [Forecast evidence](./forecast) · [Storage value](./battery) · [Methodology](./methodology)
 
@@ -102,7 +106,7 @@ ${rate(last.solar_capture_rate)}** · negative-price hours **${num(first.negativ
 ```js
 Plot.plot({
   title: "A rule that repeats the shape now takes over 90% of the ceiling",
-  subtitle: "Share of the perfect-foresight day-ahead margin captured, 1 MW / 4 MWh battery, one cycle a day. 2020 starts on 3 January; the last year is year to date.",
+  subtitle: "Share of the perfect-foresight day-ahead margin captured, 1 MW / 4 MWh battery, one cycle a day. 2020 starts on 3 January; 2026 runs to 12 September.",
   width, height: 280, marginLeft: 50,
   x: {type: "band", label: null},
   y: {label: "% of perfect foresight", grid: true, domain: [70, 100]},
@@ -123,12 +127,16 @@ forecast.
 ## 2. The forecast earns when the shape breaks
 
 A per-hour Ridge regression, using inputs lagged to the 12:00 auction gate
-on the day before delivery, reduced mean absolute price error by
-${num(run.best_skill_vs_best_baseline_pct)}% against the best naive forecast and
-picked the day's cheapest and dearest hours more often. For the 4-hour battery that
-is worth about EUR ${eur(base4.incremental_vs_best_naive_eur_mw / (base4.days / 365.25))}/MW
-a year over the simple rule, ${share(base4.incremental_vs_best_naive_eur_mw / base4.profit_eur)}
-of the battery's gross margin.
+on the day before delivery, reduced hourly mean absolute error (MAE) by
+${num(run.best_skill_vs_best_baseline_pct)}%, from ${maeOf("naive_previous_day").toFixed(2)} to ${maeOf("ridge").toFixed(2)} EUR/MWh,
+versus the previous-day forecast, the most accurate simple benchmark.
+The retrospective test ran from ${run.test_start} to ${run.test_end}.
+
+Against the similar-day rule, the strongest simple rule by simulated margin,
+Ridge added ${num(100 * base4.incremental_vs_best_naive_eur_mw / similar4.profit_eur)}%
+to gross margin, or ${eur(base4.incremental_vs_best_naive_eur_mw / (base4.days / 365.25))} EUR/MW
+per year (1 MW / 4 MWh, ${base4.days.toLocaleString("en")} common days, before operating,
+degradation and capital costs).
 
 On the
 ${share(d3.sum(typicalDays, (d) => d.day_share))} of days whose shape was most
@@ -144,7 +152,7 @@ from using Ridge daily.
 
 [Forecast evidence](./forecast) · [Storage value](./battery)
 
-## 3. Why the shape exists
+## 3. Solar capture and the daily price pattern
 
 ```js
 const spreadSeries = yearly.flatMap((d) => [
@@ -156,7 +164,7 @@ const spreadSeries = yearly.flatMap((d) => [
 ```js
 Plot.plot({
   title: "The block premium fell as the daily range widened",
-  subtitle: "Both as a percentage of each year's average price. The range uses hourly prices throughout. 2026 is year to date.",
+  subtitle: `Both as a percentage of each year's average price. The range uses hourly prices throughout. ${last.year} runs to ${priceEnd}.`,
   width, height: 320, marginLeft: 60, marginBottom: 40,
   x: {type: "band", label: null},
   y: {label: "% of that year's average price", grid: true},
@@ -201,12 +209,12 @@ Plot.plot({
 ```
 
 The day turned from a plateau into a trough between two peaks, and the trough
-arrives at the same hours on every sunny day. That regularity is why a simple
-rule captures so much: ${crisis.year} still paid the most in euros (EUR
-${eur(foresight(crisis.year).eur_per_mw_day)}/MW a day with perfect foresight,
-against ${eur(foresight(last.year).eur_per_mw_day)} in ${last.year}), but its
-spread came from gas and left with it, while today's comes from the solar
-profile, which is still growing.
+recurs around the middle of the day. That recurring pattern helps explain why a
+simple rule captures much of the simulated margin. The ${crisis.year} gas crisis
+coincided with the highest simulated margin in the sample, at
+${eur(foresight(crisis.year).eur_per_mw_day)} EUR/MW per day with perfect foresight,
+versus ${eur(foresight(last.year).eur_per_mw_day)} EUR/MW per day in ${last.year}
+(through 12 September).
 
 ## 4. Beyond the day-ahead hour
 
@@ -218,11 +226,13 @@ than arbitrage. Since November 2020, aFRR up and down averaged EUR
 ${eur(stack("all", "afrr").eur_per_mw_day)}/MW a day and FCR
 ${eur(stack("all", "fcr").eur_per_mw_day)}, against
 ${eur(stack("all", "day_ahead").eur_per_mw_day)} for day-ahead arbitrage with the
-forecast. Those markets are shallow: Germany procures about 0.6 GW of FCR and
-2 GW of aFRR each way, against ${num(fleetGw)} GW of installed batteries. The gap
-is closing: for a 4-hour battery, arbitrage earned
+forecast. For a 4-hour battery, simulated arbitrage earned
 ${share(closing("2021"))} of the aFRR capacity value in 2021 and
-${share(closing(stackLast))} in ${stackLast}.
+${share(closing(stackLast))} in ${stackLast} (through 12 September).
+
+The ${last.year} observation puts Germany’s total installed battery power at
+${num(fleetGw)} GW across all sizes. Participation in either reserve market
+requires prequalification.
 
 [Storage value](./battery)
 
@@ -231,9 +241,8 @@ ${share(closing(stackLast))} in ${stackLast}.
 - **Gas prices.** A cheaper marginal unit would lower the evening peak without
   lifting the midday trough.
 - **Grid-scale storage.** Two- to four-hour batteries compete for this
-  spread. The fleet's average duration, ${fleetHours(last.year).toFixed(2)} hours in
-  ${last.year}, is the first sign of them arriving; the small balancing markets
-  would fill first.
+  spread. Competition depends on how much capacity is available to dispatch
+  during the same hours.
 - **Market design.** Fifteen-minute products, and any change to support payments
   in negative-price hours, change both the trade and its measurement.
 - **Evidence.** The results are retrospective, on history inspected during
@@ -266,7 +275,7 @@ Pedro Cabral, power market analyst covering Brazil, Chile and Argentina, with
 independent research on the Dutch and German markets. Hands-on experience in PPA
 negotiation and energy procurement for data centres.
 
-[All projects](https://pedrods20.github.io/) · [Research repository](https://github.com/Pedrods20/german-power-research) · [GitHub profile](https://github.com/Pedrods20)
+[All projects](https://pedrocabral.io/) · [Research repository](https://github.com/Pedrods20/german-power-research) · [GitHub profile](https://github.com/Pedrods20)
 
 ---
 
@@ -278,11 +287,13 @@ const dailyPrices = [...await FileAttachment("data/daily_prices.parquet").parque
 const mix = [...await FileAttachment("data/generation_mix.parquet").parquet()];
 const priceRows = dailyPrices.filter((d) => String(d.zone) === "DE-LU");
 const mixRows = mix.filter((d) => String(d.zone) === "DE-LU" && d.fuel !== "imports");
+const priceEnd = priceRows.map((d) => String(d.date)).sort().at(-1);
+const solarEnd = currency.data_as_of ? currency.data_as_of.slice(0, 10) : "the latest export";
 const fuelColor = {coal: "#5A4632", gas: "#56B4E9", oil: "#000000", nuclear: "#CC79A7", hydro: "#0072B2", hydro_pumped_storage: "#7FB3D5", wind: "#009E73", solar: "#F0E442", biomass: "#8B6F47", geothermal: "#B15928", waste: "#999999", battery: "#E69F00", other: "#BBBBBB"};
 const fuelOrder = Object.keys(fuelColor);
 ```
 
-Data through **${currency.data_as_of ? currency.data_as_of.slice(0, 10) : "the latest monthly export"}**.
+Prices through **${priceEnd}**; generation and solar capture through **${solarEnd}**. The forecast and battery tests end on ${run.test_end}.
 
 ```js
 Plot.plot({

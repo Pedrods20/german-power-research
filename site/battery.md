@@ -48,7 +48,7 @@ const name = (value) => labels.get(value) ?? value;
 const euro = (value) => value == null ? "n/a" : value.toLocaleString("en", {maximumFractionDigits: 0});
 const pct = (value) => value == null ? "n/a" : `${(100 * value).toFixed(1)}%`;
 const renderTable = (id, rows, format = {}) => {
-  const table = Inputs.table(rows, {format, rows: rows.length, layout: "auto"});
+  const table = Inputs.table(rows, {format, rows: rows.length, layout: "auto", select: false});
   table.id = id;
   return table;
 };
@@ -319,7 +319,7 @@ const closing = (year) => stackAt(year, "day_ahead").eur_per_mw_day / stackAt(ye
 ```js
 Plot.plot({
   title: "Balancing paid more per MW; day-ahead arbitrage is closing the gap",
-  subtitle: `EUR per MW per day, ${duration}h battery. Balancing is capacity revenue only; 2020 starts in November and ${stackLast} is year to date.`,
+  subtitle: `EUR per MW per day, ${duration}h battery. Balancing is capacity revenue only; 2020 starts in November and ${stackLast} runs to 12 September.`,
   width, height: 300, marginLeft: 60,
   x: {type: "band", label: null},
   y: {label: "EUR/MW per day", grid: true},
@@ -350,11 +350,8 @@ ${pct(stackTotal("afrr").rule_days / stackTotal("afrr").days)} of days and earne
 ${euro(stackTotal("ex_ante_rule").eur_per_mw_day)}, close to the best market in
 hindsight.
 
-Two things temper that. The balancing markets are shallow: Germany procures about
-0.6 GW of FCR and about 2 GW of aFRR each way, against 21 GW of installed
-batteries, so they cannot absorb the fleet. And these are capacity payments,
-before the prequalification, energy management and bidding risk they require;
-aFRR is pay-as-bid, so its average accepted price is not guaranteed to any bid.
+Capacity payments come with prequalification, energy-management and bidding
+requirements. In the pay-as-bid aFRR auction, accepted prices vary by bid.
 Meanwhile the gap is closing: for a ${duration}-hour battery, day-ahead arbitrage
 earned **${pct(closing("2021"))}** of the aFRR capacity value in 2021 and
 **${pct(closing(stackLast))}** in ${stackLast}. Intraday trading, activation
@@ -406,7 +403,7 @@ trades the midday solar trough, the most predictable feature of the German day.
 <details>
 <summary>Scenario definitions</summary>
 
-- **85% efficiency** follows the [NREL ATB 2024](https://atb.nrel.gov/electricity/2024/utility-scale_battery_storage)
+- **85% efficiency** follows the [NREL ATB 2024](https://atb.nlr.gov/electricity/2024/utility-scale_battery_storage)
   technical reference. ATB treats augmentation within fixed O&M rather than
   per-MWh charges, so it does not validate the illustrative cost rates; do not
   combine both approaches without checking for double counting.
@@ -486,9 +483,9 @@ const windOffshoreTarget = extrapolationFlags.find((d) => d.technology === "Wind
 const foresightCompetition = competitionCorrelation.find((d) => d.strategy === "perfect_foresight" && d.energy_mwh === duration);
 ```
 
-**Solar is still deepening the trough.** Solar's capture rate fell from
+**The midday trough has deepened as solar capacity has grown.** Solar's capture rate fell from
 **${pct(firstSolar.capture_rate)}** in ${firstSolar.period} to
-**${pct(lastSolar.capture_rate)}** in ${lastSolar.period} (partial year) as
+**${pct(lastSolar.capture_rate)}** in ${lastSolar.period} (through 1 December) as
 installed solar grew about ${solarCapacityMultiple.toFixed(1)}×, and on-peak
 hours now clear below off-peak on average: the signature of solar
 cannibalisation. Wind shows no comparable trend. With
@@ -500,17 +497,17 @@ against a recorded ${gw(solarTarget.realised_max_gw)} GW AC
 (${gw(solarDcTarget.realised_max_gw)} GW DC) in ${solarTarget.realised_max_year},
 lie well beyond the range these data cover.
 
-**Competing storage has not yet compressed the day-ahead margin, but that may
-change.** For the ${duration}-hour battery, the perfect-foresight margin has
-risen with Germany's battery fleet (r=${foresightCompetition.pearson_r.toFixed(2)},
-n=${foresightCompetition.n} years). Over so few years, with the gas shock in the
-sample, this cannot rule out a competition effect. The shallow balancing markets
-are where a larger fleet would press first, and the day-ahead spread is the only
-market deep enough to absorb it, which makes that spread the one to watch.
+**The effect of battery competition remains uncertain.** For the ${duration}-hour
+battery, the perfect-foresight margin rose alongside Germany’s battery fleet
+(r=${foresightCompetition.pearson_r.toFixed(2)}, n=${foresightCompetition.n} years).
+The short sample includes the gas price shock, so the effect of competition
+remains unidentified. Germany’s 2026 observation records 21.1 GW of installed
+battery power across all sizes. The series measures nameplate power. Reserve
+participation depends on prequalification and operating constraints.
 Storage packs are getting cheaper: global stationary-storage pack prices fell 45%
 in 2025 to $70/kWh ([BloombergNEF, December 2025](https://about.bnef.com/insights/clean-transport/lithium-ion-battery-pack-prices-fall-to-108-per-kilowatt-hour-despite-rising-metal-prices-bloombergnef/)),
-which lowers the barrier to new capacity. A calmer gas market or a large build of
-grid-scale storage would shrink the spread itself, not just the forecast's edge.
+which lowers the barrier to investment. Lower gas prices or more grid-scale
+storage dispatch at peak hours could narrow the day-ahead spread.
 
 <details>
 <summary>Dispatch rules and study boundaries</summary>

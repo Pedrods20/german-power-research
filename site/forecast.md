@@ -41,7 +41,7 @@ const color = {domain: [...names.values()], range: ["#999999", "#CC79A7", "#009E
 Inputs.table(overall.map((d) => ({
   Model: label(d.model), Hours: d.n, MAE: d.mae, RMSE: d.rmse,
   Bias: d.bias, "Skill vs best naive": d.skill_vs_best_baseline_pct,
-})), {format: {MAE: number, RMSE: number, Bias: number, "Skill vs best naive": percent}, layout: "auto"})
+})), {format: {MAE: number, RMSE: number, Bias: number, "Skill vs best naive": percent}, layout: "auto", select: false})
 ```
 
 ```js
@@ -64,9 +64,10 @@ money: an error cut in flat hours is worth little to a battery. The
 
 <div class="note">
 
-**Controls against look-ahead.** The forecast uses only data public before
-12:00 on D-1: lagged prices, the calendar and residual load from two days
-earlier. Model settings are frozen before the test window, and every refit uses
+**Controls against look-ahead.** The test uses inputs lagged to the 12:00
+auction deadline on the day before delivery: past prices, the calendar and
+residual load from two days earlier. Historical input values are subject to
+provider revisions. Model settings are frozen before the test window, and every refit uses
 only earlier days. Published numbers come from a committed, hashed release that
 `gpa export --check` verifies against the site. Live forecasts that miss the
 gate are refused, never backdated.
@@ -91,7 +92,7 @@ Inputs.table(["ridge", "lightgbm", "naive_similar_day", "naive_previous_day"].ma
   "Negative hours caught": d.point_recall_pct,
   "q10 < 0 flag: caught": d.risk_recall_pct,
   "q10 < 0 flag: right": d.risk_precision_pct,
-})), {format: {"Cheapest hour, ±1h": percent, "Dearest hour, ±1h": percent, "Spread error (EUR/MWh)": number, "Negative hours caught": percent, "q10 < 0 flag: caught": percent, "q10 < 0 flag: right": percent}, layout: "auto"})
+})), {format: {"Cheapest hour, ±1h": percent, "Dearest hour, ±1h": percent, "Spread error (EUR/MWh)": number, "Negative hours caught": percent, "q10 < 0 flag: caught": percent, "q10 < 0 flag: right": percent}, layout: "auto", select: false})
 ```
 
 A battery needs the order of the hours more than their level. Ridge places the
@@ -139,7 +140,7 @@ are the hours where a battery's margin is made or lost.
 ${calmestYear.bucket} to ${number(worstYear.mae)} in ${worstYear.bucket}, the gas
 crisis, with the same method throughout. LightGBM lost to the best naive in
 ${lightgbmLossYears.length ? lightgbmLossYears.join(" and ") : "no year"}, while
-Ridge kept a positive margin every year.
+Ridge recorded lower mean absolute error than the best simple forecast in every year.
 ${lightgbmAheadRecently ? "Since 2024, in a calmer market, LightGBM's annual error has been below Ridge's." : "LightGBM has not consistently closed the gap since."}
 
 The comparison is between two specific designs: a separate linear model for
@@ -163,7 +164,7 @@ const split = scores.filter((d) => d.scope === scope);
 Plot.plot({
   title: "Error by market condition", width,
   height: scope === "hour" ? 550 : 270, marginLeft: 100,
-  x: {label: "MAE, EUR/MWh", grid: true}, y: {label: null}, color,
+  x: {label: "MAE, EUR/MWh", grid: true}, y: {type: "point", label: null}, color,
   marks: [Plot.dot(split, {x: "mae", y: "bucket", stroke: (d) => label(d.model), r: 5, tip: true}), Plot.ruleX([0])],
 })
 ```
@@ -172,7 +173,7 @@ Plot.plot({
 Inputs.table(split.filter((d) => ["ridge", "lightgbm"].includes(d.model)).map((d) => ({
   Model: label(d.model), Bucket: d.bucket, Hours: d.n, MAE: d.mae, RMSE: d.rmse,
   Bias: d.bias, "Skill vs best naive": d.skill_vs_best_baseline_pct,
-})), {format: {MAE: number, RMSE: number, Bias: number, "Skill vs best naive": percent}, layout: "auto"})
+})), {format: {MAE: number, RMSE: number, Bias: number, "Skill vs best naive": percent}, layout: "auto", select: false})
 ```
 
 Negative-price hours and the top 5% of evaluation prices are regimes assigned
@@ -222,7 +223,7 @@ ridgeBase && ridgeAbl && lightgbmBase && lightgbmAbl
   ? Inputs.table([
       {Model: "Ridge", "MAE, published": ridgeBase.mae, "MAE, with fundamentals": ridgeAbl.mae, "Change": (1 - ridgeAbl.mae / ridgeBase.mae) * 100},
       {Model: "LightGBM", "MAE, published": lightgbmBase.mae, "MAE, with fundamentals": lightgbmAbl.mae, "Change": (1 - lightgbmAbl.mae / lightgbmBase.mae) * 100},
-    ], {format: {"MAE, published": number, "MAE, with fundamentals": number, "Change": percent}, layout: "auto"})
+    ], {format: {"MAE, published": number, "MAE, with fundamentals": number, "Change": percent}, layout: "auto", select: false})
   : html`<p class="note">Ablation not yet run locally: <code>gpa fundamentals-ablation</code>.</p>`
 ```
 
@@ -276,7 +277,7 @@ const intervalRows = overall.map((d) => ({
   "Nominal coverage": 80, "Mean width (EUR/MWh)": d.interval_mean_width,
   "Mean pinball": d.mean_pinball,
 }));
-Inputs.table(intervalRows, {format: {"Observed coverage": percent, "Nominal coverage": percent, "Mean width (EUR/MWh)": number, "Mean pinball": number}, layout: "auto"})
+Inputs.table(intervalRows, {format: {"Observed coverage": percent, "Nominal coverage": percent, "Mean width (EUR/MWh)": number, "Mean pinball": number}, layout: "auto", select: false})
 ```
 
 Coverage falls short of the nominal 80% for every model. Pinball loss and
@@ -345,7 +346,7 @@ ledgerStatus.arms.length
   ? Inputs.table(ledgerStatus.arms, {
       columns: ["model", "days", "issued", "partial", "abstained", "late", "failed", "first_delivery", "last_delivery"],
       header: {model: "Arm", days: "Days tried", first_delivery: "First day", last_delivery: "Latest day"},
-      layout: "auto"
+      layout: "auto", select: false
     })
   : html`<p class="note">No attempt records in this build.</p>`
 ```

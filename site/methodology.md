@@ -280,7 +280,7 @@ reason each one was chosen and what it costs the result.
 | Daily cycling | One charge-then-discharge episode in the headline | The conservative reading of a one-cycle-a-day asset, and the binding constraint on almost every day in the sample | Understates a real German battery, which cycles more than once; the two-episode stress measures by how much, and shows the simple rules earn almost all of the extra margin too |
 | Revenue stack | Day-ahead arbitrage, compared with FCR and aFRR capacity, one market per day | Balancing capacity results are public; intraday prices are not, and activation energy needs data this project does not ingest | Not a revenue estimate for a real battery: continuous intraday, mFRR and activation energy would add revenue, while prequalification, state-of-charge management, costs and bidding risk would reduce it |
 | Intraday market | Not modelled | No free public source for German continuous intraday prices; EPEX data is licensed | The study says nothing about intraday value or the day-ahead to intraday spread, which is the natural next step |
-| Storage fleet composition | Not observed | Energy-Charts publishes installed battery power and energy as one aggregate with no residential/grid-scale split | An average duration near 1.5 hours is consistent with a fleet of mostly home systems but does not establish it, so the market view does not rely on it. The Marktstammdatenregister would settle it and is outside this project's ingestion |
+| Installed battery power | Aggregate nameplate power across all sizes in Germany | Energy-Charts reports 21.1 GW in the 2026 observation. The annual series uses 31 December as its label | The split by size and the power prequalified for FCR or aFRR remain unmeasured |
 | Storage competition set | Batteries and pumped hydro, both from the installed-capacity series | Pumped hydro arbitrages the same daily spread and is the incumbent a battery-only view would miss | Demand-side response, industrial flexibility and cross-border flexibility are not counted, so the competing fleet here is a lower bound |
 | Scope | Zonal, not nodal | The day-ahead auction clears at bidding-zone level | Congestion, basis and transmission constraints are outside the result |
 
@@ -355,7 +355,7 @@ Technical and cost references, used as stated external comparisons and never as
 calibration for this project's own figures:
 
 - NREL Annual Technology Baseline 2024, utility-scale battery storage —
-  [atb.nrel.gov](https://atb.nrel.gov/electricity/2024/utility-scale_battery_storage)
+  [atb.nlr.gov](https://atb.nlr.gov/electricity/2024/utility-scale_battery_storage)
 - BloombergNEF, 2025 Lithium-Ion Battery Price Survey, published 9 December 2025 —
   [about.bnef.com](https://about.bnef.com/insights/clean-transport/lithium-ion-battery-pack-prices-fall-to-108-per-kilowatt-hour-despite-rising-metal-prices-bloombergnef/)
 

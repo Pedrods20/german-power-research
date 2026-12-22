@@ -28,13 +28,64 @@ export default {
    so no page scrolls sideways on a phone. */
 main.observablehq > table { display: block; max-width: 100%; overflow-x: auto; }
 main.observablehq p code, main.observablehq li code { overflow-wrap: anywhere; }
-</style>`,
+/* Muted text at 4.5:1 or better on both themes (the theme default mixes 60%). */
+:root:root { --theme-foreground-muted: color-mix(in srgb, var(--theme-foreground) 74%, var(--theme-background-a)); --syntax-variable: #b04a00; }
+@media (prefers-color-scheme: dark) {
+  :root:root { --theme-foreground-muted: color-mix(in srgb, var(--theme-foreground) 74%, var(--theme-background-b)); --syntax-variable: #ffa657; }
+}
+/* Sideways-scrolling tables: visible keyboard focus and a hint on narrow screens. */
+[data-scroll-region]:focus-visible { outline: 2px solid var(--theme-foreground-focus); outline-offset: 2px; }
+.scroll-hint { margin: 0.5rem 0 0.25rem; font: 0.8rem/1.4 var(--sans-serif); color: var(--theme-foreground-muted); }
+</style>
+<script type="module">
+/* Make wide tables reachable by keyboard and say that they scroll. */
+const SCROLLERS = ".table-wrap, main.observablehq > table, form[class$='-table']";
+function headers(el) {
+  const cells = Array.from(el.querySelectorAll("thead th, tr:first-child th")).map((c) => c.textContent.trim()).filter(Boolean);
+  return cells.slice(0, 3).join(", ");
+}
+function mark(el) {
+  const wide = el.scrollWidth > el.clientWidth + 1;
+  const hint = el.previousElementSibling && el.previousElementSibling.classList.contains("scroll-hint") ? el.previousElementSibling : null;
+  if (wide && !el.hasAttribute("data-scroll-region")) {
+    el.setAttribute("data-scroll-region", "");
+    el.tabIndex = 0;
+    el.setAttribute("role", "region");
+    el.setAttribute("aria-label", "Table, scrolls sideways: " + headers(el));
+  }
+  if (!wide && el.hasAttribute("data-scroll-region")) {
+    el.removeAttribute("data-scroll-region");
+    el.removeAttribute("tabindex");
+    el.removeAttribute("role");
+    el.removeAttribute("aria-label");
+  }
+  if (wide && !hint) el.insertAdjacentHTML("beforebegin", "<p class='scroll-hint' aria-hidden='true'>Scroll the table sideways to see every column.</p>");
+  if (!wide && hint) hint.remove();
+}
+let pending = 0;
+function scan() {
+  cancelAnimationFrame(pending);
+  pending = requestAnimationFrame(() => document.querySelectorAll(SCROLLERS).forEach(mark));
+}
+// Arrow keys scroll the focused region while leaving nested controls alone.
+document.addEventListener("keydown", (event) => {
+  const region = event.target;
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+      !(region instanceof HTMLElement) || !region.hasAttribute("data-scroll-region")) return;
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+  event.preventDefault();
+  region.scrollBy({left: event.key === "ArrowRight" ? 40 : -40});
+});
+new MutationObserver(scan).observe(document.documentElement, {childList: true, subtree: true});
+addEventListener("resize", scan);
+addEventListener("load", scan);
+</script>`,
 
   header: "",
   footer: ({ path }) =>
     `Built from primary system-operator data. ` +
-    `<a href="https://github.com/Pedrods20/german-power-research">Source and methodology on GitHub</a> · ` +
-    `<a href="https://pedrods20.github.io/">All projects</a>.`,
+    `<a href="https://github.com/Pedrods20/german-power-research">Source and methodology on GitHub</a> Â· ` +
+    `<a href="https://pedrocabral.io/">All projects</a>.`,
 
   // Project pages are served under /<repository>/.
   base: process.env.GPA_BASE_PATH ?? "/",
