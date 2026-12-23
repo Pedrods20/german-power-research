@@ -75,9 +75,7 @@ def export_all(output: Path | None = None) -> dict[str, int]:
     release_cutoff = _annual_fit_cutoff(frames["predictions"], get_zone(str(metadata["zone"])))
     tables = {
         "daily_prices": _daily_prices(prices),
-        "generation_mix": _tag(
-            mix_metrics.generation_mix(generation, ZONE).rename({"period": "month"})
-        ),
+        "generation_mix": _tag(mix_metrics.generation_mix(reference.read("generation_monthly"))),
         "capacity": _tag(capacity),
         "cannibalisation": _cannibalisation(prices, generation),
         "price_shape": _price_shape(prices),

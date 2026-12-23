@@ -68,6 +68,16 @@ BALANCING_SCHEMA = pl.Schema(
 )
 """German balancing capacity prices per four-hour block: FCR, aFRR_POS and aFRR_NEG."""
 
+GENERATION_MONTHLY_SCHEMA = pl.Schema(
+    {
+        "month": pl.String,
+        "fuel": pl.String,
+        "energy_mwh": pl.Float64,
+        "source": pl.String,
+    }
+)
+"""German net generation by fuel and local month, for the generation-mix chart only."""
+
 _TABLES = {
     "capacity": (
         "capacity/installed_power.parquet",
@@ -88,6 +98,11 @@ _TABLES = {
         "balancing/capacity_results.parquet",
         BALANCING_SCHEMA,
         ["delivery_date", "product", "block_start_hour"],
+    ),
+    "generation_monthly": (
+        "generation/monthly.parquet",
+        GENERATION_MONTHLY_SCHEMA,
+        ["month", "fuel"],
     ),
 }
 

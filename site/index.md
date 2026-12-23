@@ -266,7 +266,8 @@ requires prequalification.
   range differed from the full-year figure by −4% to +11% (−36% in 2021, when the
   gas spike came in the fourth quarter).
 - **Sources:** Energy-Charts (Fraunhofer ISE, CC BY 4.0), which republishes
-  ENTSO-E and SMARD data, and regelleistung.net, the German TSOs' balancing
+  ENTSO-E and SMARD data; Bundesnetzagentur | SMARD.de (CC BY 4.0) for the
+  monthly generation mix; and regelleistung.net, the German TSOs' balancing
   platform. [Definitions and assumptions](./methodology).
 
 ## Author
@@ -288,12 +289,13 @@ const mix = [...await FileAttachment("data/generation_mix.parquet").parquet()];
 const priceRows = dailyPrices.filter((d) => String(d.zone) === "DE-LU");
 const mixRows = mix.filter((d) => String(d.zone) === "DE-LU" && d.fuel !== "imports");
 const priceEnd = priceRows.map((d) => String(d.date)).sort().at(-1);
+const mixEnd = mixRows.map((d) => String(d.month)).sort().at(-1);
 const solarEnd = currency.data_as_of ? currency.data_as_of.slice(0, 10) : "the latest export";
-const fuelColor = {coal: "#5A4632", gas: "#56B4E9", oil: "#000000", nuclear: "#CC79A7", hydro: "#0072B2", hydro_pumped_storage: "#7FB3D5", wind: "#009E73", solar: "#F0E442", biomass: "#8B6F47", geothermal: "#B15928", waste: "#999999", battery: "#E69F00", other: "#BBBBBB"};
+const fuelColor = {coal: "#5A4632", gas: "#56B4E9", nuclear: "#CC79A7", hydro: "#0072B2", hydro_pumped_storage: "#7FB3D5", wind: "#009E73", solar: "#F0E442", biomass: "#8B6F47", other: "#BBBBBB"};
 const fuelOrder = Object.keys(fuelColor);
 ```
 
-Prices through **${priceEnd}**; generation and solar capture through **${solarEnd}**. The forecast and battery tests end on ${run.test_end}.
+Prices through **${priceEnd}**; solar capture through **${solarEnd}**; generation mix through **${mixEnd}**, the last complete month. The forecast and battery tests end on ${run.test_end}.
 
 ```js
 Plot.plot({
@@ -307,14 +309,16 @@ Plot.plot({
 
 ```js
 Plot.plot({
-  title: "DE-LU monthly generation mix",
-  subtitle: "Share of generated energy; imports and storage are not counted as generation.",
+  title: "German monthly generation mix",
+  subtitle: "Share of generated energy; imports are excluded and pumped storage is net of pumping.",
   width, height: 320, marginLeft: 55,
-  x: {type: "band", label: null, tickRotate: -40}, y: {label: "% of generation", grid: true, domain: [0, 100]},
+  x: {type: "band", label: null, ticks: [...new Set(mixRows.map((d) => d.month))].filter((m) => m.endsWith("-01")), tickFormat: (m) => m.slice(0, 4)}, y: {label: "% of generation", grid: true, domain: [0, 100]},
   color: {domain: fuelOrder, range: fuelOrder.map((f) => fuelColor[f]), legend: true},
   marks: [Plot.barY(mixRows, {x: "month", y: "share_pct", fill: "fuel", order: fuelOrder, tip: true}), Plot.ruleY([0])],
 })
 ```
+
+<div class="note">Generation mix: Bundesnetzagentur | SMARD.de, CC BY 4.0. "Other" adds the regulator's "other conventional" and "other renewables".</div>
 
 <div class="note">Historical data is refreshed monthly. Missing observations remain missing; the charts never turn a provider gap into zero.</div>
 

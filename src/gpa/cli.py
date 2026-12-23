@@ -135,6 +135,24 @@ def capacity(zone: ZoneOption = "DE-LU", verbose: VerboseOption = False) -> None
     )
 
 
+@app.command("generation-monthly")
+def generation_monthly(verbose: VerboseOption = False) -> None:
+    """Replace the monthly German generation by fuel behind the generation-mix chart."""
+    _configure_logging(verbose)
+    from gpa.sources.smard import fetch_generation_monthly
+
+    frame = fetch_generation_monthly()
+    if frame.is_empty():
+        typer.secho("No monthly generation returned.", fg=typer.colors.YELLOW)
+        raise typer.Exit(1)
+    path = reference.write("generation_monthly", frame)
+    months = sorted(frame["month"].unique().to_list())
+    typer.secho(
+        f"Wrote {frame.height} rows, {months[0]} to {months[-1]}, to {path}.",
+        fg=typer.colors.GREEN,
+    )
+
+
 @app.command()
 def balancing(
     start: Annotated[str, typer.Option(help="First delivery day, YYYY-MM-DD.")] = "2020-11-03",

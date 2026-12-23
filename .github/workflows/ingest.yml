@@ -1,11 +1,11 @@
 name: Ingest
 
-# Monthly store refresh. Each dataset resumes from its committed checkpoint and
-# refetches a revision overlap; upserts on the natural key absorb restatements.
+# Monthly store refresh, on the 5th so the previous month is complete upstream.
+# Each dataset resumes from its committed checkpoint and refetches a revision overlap; upserts on the natural key absorb restatements.
 
 on:
   schedule:
-    - cron: "40 5 1 * *"
+    - cron: "40 5 5 * *"
   workflow_dispatch:
     inputs:
       days:
@@ -42,6 +42,12 @@ jobs:
       - name: Ingest
         run: gpa ingest --days ${{ github.event.inputs.days || '7' }}
 
+      - name: Refresh the monthly generation mix
+        # On failure the committed table stays; the job still reports the error at the end.
+        id: mix
+        continue-on-error: true
+        run: gpa generation-monthly
+
       - name: Validate
         run: gpa validate
 
@@ -61,7 +67,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/curated site/data
+          git add data/curated data/reference/generation site/data
           if git diff --cached --quiet; then
             echo "No new observations; nothing to commit."
             echo "committed=false" >> "$GITHUB_OUTPUT"
@@ -75,6 +81,12 @@ jobs:
 
       - name: Check freshness
         run: gpa freshness --no-strict
+
+      - name: Report a failed generation mix refresh
+        if: steps.mix.outcome == 'failure'
+        run: |
+          echo "::error::SMARD monthly generation was not refreshed; the chart keeps the last table."
+          exit 1
 
       - name: Open or update an issue when the run fails
         if: failure()

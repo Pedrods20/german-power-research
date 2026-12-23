@@ -10,13 +10,14 @@ and no browser credential is required.
 
 ## Scope
 
-The study covers one market, Germany-Luxembourg (DE-LU): roughly seven and a
-half years of price, load and generation history, which is what a walk-forward
+The study covers one market, Germany-Luxembourg (DE-LU): roughly eight
+years of price, load and generation history, which is what a walk-forward
 benchmark and a multi-year storage valuation need.
 
 | Data | Provider | Committed coverage | Use |
 |---|---|---|---|
-| Price, load, generation | [Energy-Charts](https://www.energy-charts.info/) | From 2018-12-31, 94 monthly partitions | The market study, the forecast and the battery valuation |
+| Price, load, generation | [Energy-Charts](https://www.energy-charts.info/) | From 2018-12-31, refreshed monthly | The market study, the forecast and the battery valuation |
+| Monthly German generation by fuel | [SMARD](https://www.smard.de/) | From 2019-01, complete months only | The generation mix chart |
 | Day-ahead load/wind/solar forecasts | [Energy-Charts](https://www.energy-charts.info/) | From 2019-01-05 | Labelled ablation, an upper bound |
 | FCR and aFRR capacity auction results | [regelleistung.net](https://www.regelleistung.net/) | From 2020-11-03, the first day both clear daily in four-hour blocks | The revenue-stack comparison on the storage page |
 
@@ -69,8 +70,8 @@ and revision behaviour change how far a result can be pushed.
 
 **Energy-Charts** (`api.energy-charts.info`) is published by the Fraunhofer
 Institute for Solar Energy Systems ISE under CC BY 4.0. It republishes ENTSO-E
-and SMARD figures through an open API, so the underlying numbers are the ones
-the system operators publish. Four endpoints are used —
+and SMARD figures through an open API; they can differ from the regulator's
+latest revision, as gas output does (see SMARD below). Four endpoints are used —
 `/price` for day-ahead prices, `/public_power` for load and generation by fuel,
 `/public_power_forecast` for the day-ahead fundamentals, which feed only the
 labelled ablation below, and `/installed_power` for installed capacity by technology
@@ -79,7 +80,15 @@ handled explicitly rather than assumed: the `end` parameter is inclusive, and
 the German series changed resolution without notice, so interval length is
 measured from the returned timestamps instead of being hardcoded.
 
-Every row in the committed store records Energy-Charts as its source. The
+**SMARD** (`smard.de`) is the market data platform of the German regulator, the
+Bundesnetzagentur, under CC BY 4.0. Its monthly generation by fuel feeds one
+chart, the generation mix. That chart first used Energy-Charts, whose German gas
+output, even with coal-derived gas added, is below the regulator's figure in most
+months from 2020 to 2025: June 2025 shows 1.8 TWh against 2.4 TWh. The table is replaced in full on every
+refresh, so revisions to old months are picked up, and a month enters only when
+every fuel has a value. No price, capture-rate, forecast or battery figure uses it.
+
+Every row in the committed interval store records Energy-Charts as its source. The
 retrospective archive and the prospective run read the same provider; what
 separates them is the publication vintage each can claim.
 
@@ -101,7 +110,8 @@ between trading days.
 - Price is currency/MWh and may be zero or negative.
 - Load and generation are average MW over the stated interval.
 - Energy is always `MW * interval minutes / 60`.
-- Historical daily prices and monthly generation mix are duration-weighted.
+- Historical daily prices are duration-weighted; the monthly generation mix uses
+  the regulator's monthly energy totals.
 - Incomplete observations remain visible as incomplete; they are not filled.
 
 The European price history handles the transition from hourly to quarter-hourly
@@ -327,8 +337,8 @@ Data providers, whose terms govern the underlying observations:
 - Energy-Charts, Fraunhofer Institute for Solar Energy Systems ISE —
   [energy-charts.info](https://www.energy-charts.info/), API at
   `api.energy-charts.info`, licensed CC BY 4.0
-- SMARD, Bundesnetzagentur, upstream of the German figures —
-  [smard.de](https://www.smard.de/)
+- SMARD, Bundesnetzagentur, source of the monthly generation mix and upstream of
+  the German figures — [smard.de](https://www.smard.de/), licensed CC BY 4.0
 - ENTSO-E Transparency Platform, upstream of the European figures —
   [transparency.entsoe.eu](https://transparency.entsoe.eu/)
 

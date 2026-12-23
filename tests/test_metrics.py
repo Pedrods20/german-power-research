@@ -127,28 +127,20 @@ def test_spread_goes_negative_under_solar_cannibalisation() -> None:
 # --- Mix --------------------------------------------------------
 
 
-def test_generation_mix_shares_sum_to_one_hundred() -> None:
-    moment = dt.datetime(2026, 6, 15, 12, tzinfo=dt.UTC)
-    frame = generation_frame(
-        [(moment, "wind", 300.0), (moment, "gas", 100.0), (moment, "coal", 100.0)]
+def test_generation_mix_shares_sum_to_one_hundred_within_each_month() -> None:
+    monthly = pl.DataFrame(
+        {
+            "month": ["2026-05"] * 3 + ["2026-06"] * 2,
+            "fuel": ["wind", "gas", "hydro_pumped_storage", "wind", "gas"],
+            "energy_mwh": [300.0, 220.0, -20.0, 100.0, 100.0],
+        }
     )
-    result = mix_metrics.generation_mix(frame, GERMANY, period="all")
+    result = mix_metrics.generation_mix(monthly)
 
-    assert result["share_pct"].sum() == APPROX(100.0)
-    wind = result.filter(pl.col("fuel") == "wind").row(0, named=True)
-    assert wind["share_pct"] == APPROX(60.0)
-
-
-def test_interchange_is_excluded_from_the_mix() -> None:
-    """Net imports are not generation and must not dilute a fuel share."""
-    moment = dt.datetime(2026, 6, 15, 12, tzinfo=dt.UTC)
-    frame = generation_frame(
-        [(moment, "wind", 100.0), (moment, "gas", 100.0), (moment, "imports", 800.0)]
-    )
-    result = mix_metrics.generation_mix(frame, GERMANY, period="all")
-
-    assert "imports" not in result["fuel"].to_list()
-    assert result.filter(pl.col("fuel") == "wind")["share_pct"][0] == APPROX(50.0)
+    totals = result.group_by("month").agg(pl.col("share_pct").sum()).sort("month")
+    assert totals["share_pct"].to_list() == APPROX([100.0, 100.0])
+    may = dict(result.filter(pl.col("month") == "2026-05").select("fuel", "share_pct").iter_rows())
+    assert may == APPROX({"wind": 60.0, "gas": 44.0, "hydro_pumped_storage": -4.0})
 
 
 # --- Capture rate ----------------------------------------------------------
