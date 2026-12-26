@@ -6,7 +6,7 @@
   "description": "Static site for the DE-LU power market research note.",
   "scripts": {
     "dev": "observable preview",
-    "build": "observable build",
+    "build": "observable build && node scripts/set-lang.mjs",
     "test:browser": "node scripts/browser-smoke.mjs",
     "clean": "observable clean"
   },

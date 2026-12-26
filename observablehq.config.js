@@ -1,3 +1,11 @@
+// One summary per page, for search results and link previews. A page without one fails the build.
+const descriptions = {
+  "/index": "Day-ahead power prices in Germany-Luxembourg since 2019: the daily price shape, the spread a battery can earn, and what a price forecast adds.",
+  "/forecast": "Day-ahead price forecasts for Germany-Luxembourg: Ridge and LightGBM against naive benchmarks, where they fail, and a pilot that issues forecasts before each auction.",
+  "/battery": "Simulated day-ahead margin of a 1 MW battery in Germany-Luxembourg: how much a simple rule captures and what scheduling with a price forecast adds.",
+  "/methodology": "Data sources, units, forecast protocol, battery model and known limits of the German power market study.",
+};
+
 export default {
   // The framework defaults to "src", which holds the Python package.
   root: "site",
@@ -16,7 +24,7 @@ export default {
   typographicQuotes: true,
 
   // Favicon: the daily price shape, inline.
-  head: `<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(
+  head: ({path}) => `${path in descriptions ? `<meta name="description" content="${descriptions[path]}">\n` : ""}<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">' +
       '<rect width="32" height="32" rx="6" fill="#0b1b2b"/>' +
       '<path d="M3 12 L9 10 L13 22 L19 6 L23 14 L29 11" fill="none" ' +
