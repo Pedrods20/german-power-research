@@ -60,9 +60,9 @@ jobs:
           cp -a data/curated/. "$GPA_DATA_ROOT/"
 
       - name: Refresh the series an issue reads
-        run: >-
-          gpa ingest --zone DE-LU --days "$FORECAST_LOOKBACK"
-          --dataset price --dataset load --dataset generation
+        # Energy-Charts, or SMARD for all three series when it fails. Each issue's
+        # manifest records the provider of every row it read.
+        run: gpa refresh-inputs --zone DE-LU --days "$FORECAST_LOOKBACK" --fallback smard
 
       - name: Validate the isolated inputs
         run: gpa validate

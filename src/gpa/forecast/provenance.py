@@ -184,6 +184,26 @@ def _read_partitioned(root: Path, manifest: dict[str, str]) -> pl.DataFrame:
     return pl.concat(parts, how="vertical") if parts else pl.DataFrame()
 
 
+def input_providers(sources: dict[str, pl.DataFrame]) -> dict[str, dict[str, dict[str, Any]]]:
+    """Rows and span each provider supplied, per dataset the issue read."""
+    result: dict[str, dict[str, dict[str, Any]]] = {}
+    for name, frame in sources.items():
+        spans = frame.group_by("source").agg(
+            pl.len().alias("rows"),
+            pl.col("ts_utc").min().alias("first"),
+            pl.col("ts_utc").max().alias("last"),
+        )
+        result[name] = {
+            row["source"]: {
+                "rows": row["rows"],
+                "first": row["first"].isoformat(),
+                "last": row["last"].isoformat(),
+            }
+            for row in spans.sort("source").iter_rows(named=True)
+        }
+    return result
+
+
 def save_snapshot(
     root: Path,
     panel: Panel,
@@ -273,6 +293,7 @@ def save_snapshot(
         "generation_fuels_stored": (
             list(RESIDUAL_LOAD_FUELS) if "generation" in stored_sources else None
         ),
+        "input_providers": input_providers(stored_sources),
         "observed_at": {name: utc(stamp).isoformat() for name, stamp in observations.items()},
         "provider_publication_times": "unknown; the provider exposes none",
         "timestamp_basis": "local_clock_not_external_attestation",

@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import datetime as dt
 import logging
+import os
 import sys
 import time
 import uuid
@@ -93,6 +94,32 @@ def ingest(
     """Catch up from each series' stored checkpoint, refetching a revision overlap."""
     _configure_logging(verbose)
     _report(pipeline.ingest(zone, dataset, lookback_days=days, dry_run=dry_run))
+
+
+@app.command("refresh-inputs")
+def refresh_inputs(
+    zone: ZoneOption = "DE-LU",
+    days: Annotated[
+        int, typer.Option(min=0, help="Days refetched behind the stored checkpoint.")
+    ] = 7,
+    fallback: Annotated[
+        str, typer.Option(help="Provider for every dataset when the declared one fails.")
+    ] = "smard",
+    verbose: VerboseOption = False,
+) -> None:
+    """Refresh what an issue reads in an isolated store, from one provider at a time."""
+    _configure_logging(verbose)
+    from gpa.forecast.provenance import ISSUE_SOURCES
+
+    if not os.environ.get("GPA_DATA_ROOT"):
+        # The fallback holds wind and solar only; the committed history must not take it.
+        raise typer.BadParameter("set GPA_DATA_ROOT to an isolated copy of the store")
+    results = pipeline.refresh_inputs(zone, ISSUE_SOURCES, fallback=fallback, lookback_days=days)
+    for result in results:
+        typer.echo(str(result))
+    if results[-1].outcome is not pipeline.Outcome.WRITTEN:
+        raise typer.Exit(1)
+    typer.echo(f"\nInputs refreshed from {results[-1].source}.")
 
 
 @app.command()

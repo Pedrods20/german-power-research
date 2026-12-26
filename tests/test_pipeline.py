@@ -529,3 +529,95 @@ def test_result_renders_rows_when_written_and_detail_otherwise() -> None:
 
     assert "1,234 rows" in str(written)
     assert "503" in str(failed)
+
+
+# --- One provider per forecast run ------------------------------------------
+
+
+class Provider:
+    """Load and generation, or a failure on the named datasets; it records its calls."""
+
+    max_window_days: int | None = None
+    datasets: tuple[str, ...] = ("load", "generation")
+
+    def __init__(self, name: str, failing: dict[str, str] | None = None) -> None:
+        self.name = name
+        self.failing = failing or {}
+        self.calls: list[str] = []
+
+    def fetch(self, zone: Zone, dataset: str, start: dt.datetime, end: dt.datetime) -> pl.DataFrame:
+        self.calls.append(dataset)
+        mode = self.failing.get(dataset)
+        if mode == "upstream":
+            raise UpstreamError("503 after retries")
+        if mode == "bug":
+            raise RuntimeError("payload changed shape")
+        if mode == "empty":
+            return empty_frame(dataset)
+        rows = load_rows(zone.code, START, END).with_columns(source=pl.lit(self.name))
+        if dataset == "generation":
+            rows = rows.rename({"load_mw": "gen_mw"}).with_columns(fuel=pl.lit("wind"))
+        return rows
+
+
+def refresh(monkeypatch: pytest.MonkeyPatch, primary: Provider, backup: Provider):
+    zone = replace(fake_zone(), sources={"load": "primary", "generation": "primary"})
+    install(monkeypatch, [zone], {"primary": primary, "backup": backup})  # type: ignore[dict-item]
+    results = pipeline.refresh_inputs(zone.code, ["load", "generation"], fallback="backup")
+    stored = {name: set(store.read(name, zone.code)["source"]) for name in ("load", "generation")}
+    return results, stored
+
+
+def test_a_healthy_primary_never_calls_the_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    backup = Provider("backup")
+    results, stored = refresh(monkeypatch, Provider("primary"), backup)
+    assert stored == {"load": {"primary"}, "generation": {"primary"}}
+    assert backup.calls == []
+    assert [r.outcome for r in results] == [Outcome.WRITTEN] * 2
+
+
+@pytest.mark.parametrize("mode", ["upstream", "empty", "bug"])
+def test_a_partial_primary_failure_moves_every_dataset_to_the_fallback(
+    monkeypatch: pytest.MonkeyPatch, mode: str
+) -> None:
+    """Load arrived from the primary, but the run must not mix the two providers."""
+    results, stored = refresh(
+        monkeypatch, Provider("primary", {"generation": mode}), Provider("backup")
+    )
+    assert stored == {"load": {"backup"}, "generation": {"backup"}}
+    assert results[0].outcome is Outcome.FAILED and results[0].source == "primary"
+    assert results[-1].outcome is Outcome.WRITTEN
+
+
+def test_the_first_failure_stops_further_requests_to_the_primary(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    primary = Provider("primary", {"load": "upstream"})
+    refresh(monkeypatch, primary, Provider("backup"))
+    assert primary.calls == ["load"]
+
+
+def test_a_spent_time_budget_moves_on_to_the_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(pipeline, "PRIMARY_BUDGET_SECONDS", -1.0)
+    primary = Provider("primary")
+    _, stored = refresh(monkeypatch, primary, Provider("backup"))
+    assert primary.calls == []
+    assert stored["load"] == {"backup"}
+
+
+def test_both_providers_failing_writes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    results, stored = refresh(
+        monkeypatch,
+        Provider("primary", {"generation": "upstream"}),
+        Provider("backup", {"generation": "upstream"}),
+    )
+    assert stored == {"load": set(), "generation": set()}
+    assert results[-1].outcome is Outcome.FAILED
+
+
+def test_the_real_zone_can_refresh_every_issue_input_from_smard() -> None:
+    from gpa.forecast.provenance import ISSUE_SOURCES
+    from gpa.sources import REGISTRY
+
+    assert set(ISSUE_SOURCES) <= set(REGISTRY["smard"].datasets)
+    assert set(ISSUE_SOURCES) <= set(get_zone("DE-LU").sources)

@@ -335,6 +335,20 @@ forecasts before each gate and stores the inputs each forecast used. Runs that
 arrive after the gate are refused rather than backdated. A second Ridge arm with
 the operator forecasts, `ridge_da`, found nothing to read in 11 pre-gate runs
 across six delivery days and was retired on 28 September, for the reason above.
+
+**Change of protocol: a fallback source.** Energy-Charts failed on 24 and 25
+December 2026, and the deliveries of 25 and 26 December have no forecast. They
+stay missing. Since that outage, a run that cannot read Energy-Charts reads
+prices, load, wind and solar from [SMARD](https://www.smard.de/), the
+regulator's platform, for the days since the last monthly refresh. One run never
+mixes the two providers within that window, and each issue records the provider
+of the rows it read. In a check on 19 deliveries from 3 to 24 December 2026,
+replacing one provider with the other moved the Ridge forecast by 0.16 EUR/MWh
+on average and by at most 1.82 in any hour. Of the
+${ledgerStatus.arms.find((d) => d.model === "ridge")?.issued ?? 0} days Ridge has
+been issued, **${ledgerStatus.arms.find((d) => d.model === "ridge")?.fallback_days ?? 0}**
+used the fallback.
+
 Each delivery day counts once, at the best outcome any attempt reached:
 
 ```js

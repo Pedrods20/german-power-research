@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import time
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from functools import partial
 
+import polars as pl
+
 from gpa import store
 from gpa.schema import SchemaError, SchemaErrors, validate
-from gpa.sources import Source, SourceError, get_source
+from gpa.sources import Source, SourceError, UpstreamError, get_source
 from gpa.zones import ZONES, Zone, get_zone
 
 __all__ = [
@@ -20,6 +23,7 @@ __all__ = [
     "Outcome",
     "ingest",
     "now_utc",
+    "refresh_inputs",
     "resolve_targets",
     "resolve_window",
     "summarise",
@@ -159,6 +163,59 @@ def ingest(
             results.append(record(Outcome.FAILED, detail=f"{type(exc).__name__}: {exc}"))
         else:
             results.append(record(Outcome.WRITTEN if rows else Outcome.EMPTY, rows=rows))
+    return results
+
+
+PRIMARY_BUDGET_SECONDS = 600.0
+"""No further request to a failing provider after this, so the fallback runs inside the job."""
+
+
+def refresh_inputs(
+    zone_code: str,
+    datasets: Sequence[str],
+    *,
+    fallback: str,
+    lookback_days: int = DEFAULT_LOOKBACK_DAYS,
+) -> list[IngestResult]:
+    """Refresh a forecast run's inputs from one provider, or all of them from ``fallback``.
+
+    Nothing is written until every dataset has arrived, so one run never mixes providers
+    in the window it fetched. The first failure ends an attempt: a provider that is down
+    would otherwise spend the job's time on retries the fallback needs.
+    """
+    reference = now_utc()
+    targets = resolve_targets([zone_code], datasets)
+    if missing := set(datasets) - {dataset for _, dataset, _ in targets}:
+        raise ValueError(f"{zone_code} declares no source for {sorted(missing)}")
+    results: list[IngestResult] = []
+    for use_fallback in (False, True):
+        began = time.monotonic()
+        fetched: list[tuple[IngestResult, pl.DataFrame]] = []
+        for zone, dataset, declared in targets:
+            name = fallback if use_fallback else declared
+            start, end = resolve_window(zone, dataset, lookback_days=lookback_days, now=reference)
+            record = partial(IngestResult, zone.code, dataset, name, start=start, end=end)
+            try:
+                if not use_fallback and time.monotonic() - began > PRIMARY_BUDGET_SECONDS:
+                    raise UpstreamError("time budget spent on earlier requests")
+                frame = get_source(name).fetch(zone, dataset, start, end)
+                if frame.is_empty():
+                    raise UpstreamError("no rows for the window")
+                frame = validate(frame, dataset)
+            except (SourceError, SchemaError, SchemaErrors) as exc:
+                log.error("%s %s via %s failed: %s", zone.code, dataset, name, exc)
+                results.append(record(Outcome.FAILED, detail=_first_line(exc)))
+                break
+            except Exception as exc:
+                log.exception("%s %s via %s raised an unexpected error", zone.code, dataset, name)
+                results.append(record(Outcome.FAILED, detail=f"{type(exc).__name__}: {exc}"))
+                break
+            fetched.append((record(Outcome.WRITTEN, rows=frame.height), frame))
+        else:
+            for result, frame in fetched:
+                store.write(frame, result.dataset, validate_first=False)
+                results.append(result)
+            return results
     return results
 
 

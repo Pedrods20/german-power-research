@@ -17,6 +17,7 @@ benchmark and a multi-year storage valuation need.
 | Data | Provider | Committed coverage | Use |
 |---|---|---|---|
 | Price, load, generation | [Energy-Charts](https://www.energy-charts.info/) | From 2018-12-31, refreshed monthly | The market study, the forecast and the battery valuation |
+| Recent price, load, wind and solar | [SMARD](https://www.smard.de/) | Not committed; archived with each issue that reads it | Prospective pilot only, when Energy-Charts fails |
 | Monthly German generation by fuel | [SMARD](https://www.smard.de/) | From 2019-01, complete months only | The generation mix chart |
 | Day-ahead load/wind/solar forecasts | [Energy-Charts](https://www.energy-charts.info/) | From 2019-01-05 | Labelled ablation, an upper bound |
 | FCR and aFRR capacity auction results | [regelleistung.net](https://www.regelleistung.net/) | From 2020-11-03, the first day both clear daily in four-hour blocks | The revenue-stack comparison on the storage page |
@@ -86,11 +87,21 @@ chart, the generation mix. That chart first used Energy-Charts, whose German gas
 output, even with coal-derived gas added, is below the regulator's figure in most
 months from 2020 to 2025: June 2025 shows 1.8 TWh against 2.4 TWh. The table is replaced in full on every
 refresh, so revisions to old months are picked up, and a month enters only when
-every fuel has a value. No price, capture-rate, forecast or battery figure uses it.
+every fuel has a value. No price, capture-rate or battery figure on the site uses it.
+
+SMARD is also the fallback of the prospective pilot. When Energy-Charts fails, a run
+reads quarter-hour prices, load, wind and solar from SMARD instead, all of them and
+only for the window since the committed checkpoint. SMARD publishes energy per
+quarter-hour, which is stored as average MW (four times the MWh). Its realised solar
+arrives once a day, after midnight, so a run that starts earlier abstains and a later
+one retries. The manifest of each issue lists the provider, row count and time span
+behind every series. The rule was added after Energy-Charts failed on 24 and 25
+December 2026; no missed delivery is filled in afterwards.
 
 Every row in the committed interval store records Energy-Charts as its source. The
-retrospective archive and the prospective run read the same provider; what
-separates them is the publication vintage each can claim.
+retrospective archive and the prospective run read the same provider, except where
+an issue records the SMARD fallback; what separates them is the publication vintage
+each can claim.
 
 **Revisions.** Stored observations are the providers' latest revisions, not
 publication-time snapshots. Lagging every fundamental prevents a delivery-day
@@ -337,8 +348,8 @@ Data providers, whose terms govern the underlying observations:
 - Energy-Charts, Fraunhofer Institute for Solar Energy Systems ISE —
   [energy-charts.info](https://www.energy-charts.info/), API at
   `api.energy-charts.info`, licensed CC BY 4.0
-- SMARD, Bundesnetzagentur, source of the monthly generation mix and upstream of
-  the German figures — [smard.de](https://www.smard.de/), licensed CC BY 4.0
+- SMARD, Bundesnetzagentur, source of the monthly generation mix, fallback of the
+  prospective pilot and upstream of the German figures — [smard.de](https://www.smard.de/), licensed CC BY 4.0
 - ENTSO-E Transparency Platform, upstream of the European figures —
   [transparency.entsoe.eu](https://transparency.entsoe.eu/)
 

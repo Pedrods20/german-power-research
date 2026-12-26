@@ -4,17 +4,21 @@ from __future__ import annotations
 
 from gpa.sources.base import Source, SourceError, UpstreamError
 from gpa.sources.energy_charts import EnergyChartsSource
+from gpa.sources.smard import SmardSource
 
 __all__ = [
     "REGISTRY",
     "EnergyChartsSource",
+    "SmardSource",
     "Source",
     "SourceError",
     "UpstreamError",
     "get_source",
 ]
 
-REGISTRY: dict[str, Source] = {source.name: source for source in (EnergyChartsSource(),)}
+REGISTRY: dict[str, Source] = {
+    source.name: source for source in (EnergyChartsSource(), SmardSource())
+}
 """One shared instance per provider: adapters are stateless."""
 
 

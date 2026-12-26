@@ -12,6 +12,7 @@ touches the network or the committed repository data.
 from __future__ import annotations
 
 import datetime as dt
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -766,3 +767,44 @@ def test_backfill_reports_the_window_it_will_fetch(monkeypatch: pytest.MonkeyPat
 
     assert result.exit_code == 0
     assert "Backfilling" in result.stdout
+
+
+# --- refresh-inputs and the recorded provider --------------------------------
+
+
+def test_refresh_inputs_refuses_the_committed_store(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The fallback has two fuels only; upserting it into the history would corrupt it."""
+    monkeypatch.delenv("GPA_DATA_ROOT")
+    result = runner.invoke(app, ["refresh-inputs"])
+    assert result.exit_code == 2
+
+
+def test_refresh_inputs_exit_code_follows_the_last_provider(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from gpa import pipeline
+
+    def outcome(last: pipeline.Outcome):
+        rows = [("energy_charts", pipeline.Outcome.FAILED), ("smard", last)]
+        return lambda *_, **__: [pipeline.IngestResult("DE-LU", "price", s, o) for s, o in rows]
+
+    monkeypatch.setattr(pipeline, "refresh_inputs", outcome(pipeline.Outcome.WRITTEN))
+    result = runner.invoke(app, ["refresh-inputs"])
+    assert result.exit_code == 0 and "refreshed from smard" in result.stdout
+    monkeypatch.setattr(pipeline, "refresh_inputs", outcome(pipeline.Outcome.FAILED))
+    assert runner.invoke(app, ["refresh-inputs"]).exit_code == 1
+
+
+def test_an_issue_records_the_provider_behind_its_rows(
+    issuable: dict[str, dt.datetime], tmp_path: Path
+) -> None:
+    recent = price_series(dt.datetime(2026, 6, 25, tzinfo=dt.UTC), days=5)
+    store.write(recent.with_columns(source=pl.lit("smard")), "price")
+    ledger_root = tmp_path / "issues"
+    assert _issue(ledger_root, "att-fallback", delivery="2026-07-01").exit_code == 0
+
+    path = next((ledger_root / "issues").glob("*/manifest.json"))
+    providers = json.loads(path.read_text())["input_providers"]["price"]
+    assert providers["smard"]["rows"] == recent.height
+    assert providers["smard"]["first"] == "2026-06-25T00:00:00+00:00"
+    assert len(providers) == 2

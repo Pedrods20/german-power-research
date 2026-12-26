@@ -3,11 +3,14 @@
 // Each delivery day counts once per arm, at the best outcome any attempt reached;
 // `already_issued` confirms an issue and is not counted. The retired `ridge_da`
 // keeps its records but is not a pilot arm.
+// `fallback_days` counts issued days whose issue read any row from a provider other
+// than Energy-Charts; issues older than that manifest field read Energy-Charts only.
 
 import {existsSync, readFileSync, readdirSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 
 const root = fileURLToPath(new URL("../../data/forecast_issues/attempts/", import.meta.url));
+const issues = fileURLToPath(new URL("../../data/forecast_issues/issues/", import.meta.url));
 const rank = {issued: 5, partial: 4, abstained: 3, late: 2, failed: 1, started: 0};
 const order = ["ridge", "naive_previous_day", "naive_previous_week", "naive_similar_day"];
 
@@ -19,6 +22,16 @@ const attempts = (existsSync(root) ? readdirSync(root) : [])
     const done = `${root}${id}/completed.json`;
     return {...started, ...(existsSync(done) ? read(done) : {status: "started"})};
   });
+
+const usedFallback = (id) => {
+  const path = `${issues}${id}/manifest.json`;
+  if (!id || !existsSync(path)) return false;
+  const providers = Object.values(read(path).input_providers ?? {}).flatMap((d) => Object.keys(d));
+  return providers.some((name) => name !== "energy_charts");
+};
+const fallbackDays = (model) => new Set(attempts
+  .filter((a) => a.model === model && a.status === "issued" && usedFallback(a.issue_id))
+  .map((a) => a.delivery_date)).size;
 
 const days = new Map(); // model -> Map(delivery_date -> best status)
 let asOf = null;
@@ -46,6 +59,7 @@ const arms = [...days.keys()]
       abstained: count("abstained"),
       late: count("late"),
       failed: count("failed") + count("started"),
+      fallback_days: fallbackDays(model),
       first_delivery: dates[0],
       last_delivery: dates.at(-1)
     };
