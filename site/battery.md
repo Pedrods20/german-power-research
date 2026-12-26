@@ -501,13 +501,14 @@ lie well beyond the range these data cover.
 battery, the perfect-foresight margin rose alongside Germany’s battery fleet
 (r=${foresightCompetition.pearson_r.toFixed(2)}, n=${foresightCompetition.n} years).
 The short sample includes the gas price shock, so the effect of competition
-remains unidentified. Germany’s 2026 observation records 21.1 GW of installed
-battery power across all sizes. The series measures nameplate power. Reserve
+remains unidentified. The study’s archived Energy-Charts series gives 21.1 GW of installed battery
+nameplate power across all sizes in Germany for the observation labelled 2026.
+The original extraction date is unconfirmed. Reserve
 participation depends on prequalification and operating constraints.
-Storage packs are getting cheaper: global stationary-storage pack prices fell 45%
-in 2025 to $70/kWh ([BloombergNEF, December 2025](https://about.bnef.com/insights/clean-transport/lithium-ion-battery-pack-prices-fall-to-108-per-kilowatt-hour-despite-rising-metal-prices-bloombergnef/)),
-which lowers the barrier to investment. Lower gas prices or more grid-scale
-storage dispatch at peak hours could narrow the day-ahead spread.
+In its [December 2026 survey](https://about.bnef.com/insights/clean-transport/battery-pack-prices-rise-5-to-117-per-kilowatt-hour-as-storage-demand-and-policy-changes-push-up-costs-bloombergnef/),
+BloombergNEF reported that the global volume-weighted average price of
+stationary-storage battery racks rose 23% to $89/kWh. Lower gas prices or more
+grid-scale storage dispatch at peak hours could narrow the day-ahead spread.
 
 <details>
 <summary>Dispatch rules and study boundaries</summary>

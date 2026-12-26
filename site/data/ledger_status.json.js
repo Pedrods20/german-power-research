@@ -15,6 +15,24 @@ const rank = {issued: 5, partial: 4, abstained: 3, late: 2, failed: 1, started: 
 const order = ["ridge", "naive_previous_day", "naive_previous_week", "naive_similar_day"];
 
 const read = (path) => JSON.parse(readFileSync(path, "utf8"));
+
+// The best run of 42 consecutive delivery days; a day nobody attempted counts against it.
+const WINDOW = 42;
+const bestWindow = (perModel) => {
+  const dates = [...perModel.keys()].sort();
+  const day = (offset) => new Date(Date.parse(dates[0]) + offset * 864e5).toISOString().slice(0, 10);
+  const total = Math.round((Date.parse(dates.at(-1)) - Date.parse(dates[0])) / 864e5) + 1;
+  let best = null;
+  for (let start = 0; start + WINDOW <= total; ++start) {
+    let issued = 0;
+    for (let i = start; i < start + WINDOW; ++i) issued += perModel.get(day(i)) === "issued";
+    if (!best || issued > best.issued) {
+      best = {days: WINDOW, issued, start: day(start), end: day(start + WINDOW - 1)};
+    }
+  }
+  return best;
+};
+
 const attempts = (existsSync(root) ? readdirSync(root) : [])
   .filter((id) => existsSync(`${root}${id}/started.json`))
   .map((id) => {
@@ -53,6 +71,7 @@ const arms = [...days.keys()]
     const dates = [...days.get(model).keys()].sort();
     return {
       model,
+      best_window: bestWindow(days.get(model)),
       days: outcomes.length,
       issued: count("issued"),
       partial: count("partial"),

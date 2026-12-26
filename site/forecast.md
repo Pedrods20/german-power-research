@@ -365,7 +365,14 @@ ledgerStatus.arms.length
   : html`<p class="note">No attempt records in this build.</p>`
 ```
 
-<p class="note">Ledger as of ${ledgerStatus.as_of ? ledgerStatus.as_of.slice(0, 16).replace("T", " ") + " UTC" : "—"}; the site is rebuilt on each release, not on each run. The pilot's bar is six weeks with at least 95% of delivery days issued on time. It tests whether the process runs reliably; it cannot establish economic value across seasons.</p>
+```js
+const best = ledgerStatus.arms.find((d) => d.model === "ridge")?.best_window;
+const windowText = best
+  ? `Ridge’s best window so far reached ${best.issued} of ${best.days} days (${(100 * best.issued / best.days).toFixed(1)}%), first over deliveries ${best.start} to ${best.end}. The target has ${best.issued >= 0.95 * best.days ? "been met" : "yet to be met"}.`
+  : "The pilot has yet to cover six weeks.";
+```
+
+<p class="note">Ledger as of ${ledgerStatus.as_of ? ledgerStatus.as_of.slice(0, 16).replace("T", " ") + " UTC" : "—"}; the site is rebuilt on each release, not on each run. The pilot’s target is at least 95% of delivery days issued on time over six consecutive weeks. ${windowText} The pilot tests process reliability. The economic value across seasons remains unmeasured.</p>
 
 <details>
 <summary>Reproduce</summary>
