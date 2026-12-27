@@ -13,6 +13,8 @@ from functools import partial
 import polars as pl
 
 from gpa import store
+from gpa.calendar import delivery_hours
+from gpa.forecast.panel import hourly_residual_load
 from gpa.schema import SchemaError, SchemaErrors, validate
 from gpa.sources import Source, SourceError, UpstreamError, get_source
 from gpa.zones import ZONES, Zone, get_zone
@@ -176,18 +178,24 @@ def refresh_inputs(
     *,
     fallback: str,
     lookback_days: int = DEFAULT_LOOKBACK_DAYS,
+    required_day: dt.date | None = None,
 ) -> list[IngestResult]:
     """Refresh a forecast run's inputs from one provider, or all of them from ``fallback``.
 
     Nothing is written until every dataset has arrived, so one run never mixes providers
     in the window it fetched. The first failure ends an attempt: a provider that is down
     would otherwise spend the job's time on retries the fallback needs.
+
+    A provider that answers without the whole residual load of ``required_day``, the local
+    day the forecast needs, also yields to the fallback. If that one lacks it too, the first
+    provider that answered is kept: prices alone still serve the naive forecasts.
     """
     reference = now_utc()
     targets = resolve_targets([zone_code], datasets)
     if missing := set(datasets) - {dataset for _, dataset, _ in targets}:
         raise ValueError(f"{zone_code} declares no source for {sorted(missing)}")
     results: list[IngestResult] = []
+    kept: list[tuple[IngestResult, pl.DataFrame]] = []
     for use_fallback in (False, True):
         began = time.monotonic()
         fetched: list[tuple[IngestResult, pl.DataFrame]] = []
@@ -212,11 +220,28 @@ def refresh_inputs(
                 break
             fetched.append((record(Outcome.WRITTEN, rows=frame.height), frame))
         else:
-            for result, frame in fetched:
-                store.write(frame, result.dataset, validate_first=False)
-                results.append(result)
-            return results
+            kept = kept or fetched
+            if required_day is None or _has_residual_load(fetched, targets[0][0], required_day):
+                kept = fetched
+                break
+            log.warning("%s lacks part of the residual load of %s", name, required_day)
+            detail = f"residual load of {required_day} incomplete"
+            results.append(
+                IngestResult(zone_code, "generation", name, Outcome.FAILED, detail=detail)
+            )
+    for result, frame in kept:
+        store.write(frame, result.dataset, validate_first=False)
+        results.append(result)
     return results
+
+
+def _has_residual_load(
+    fetched: Sequence[tuple[IngestResult, pl.DataFrame]], zone: Zone, day: dt.date
+) -> bool:
+    """Whether load, wind and solar cover every hour of ``day``, by the panel's own rule."""
+    frames = {result.dataset: frame for result, frame in fetched}
+    hours = hourly_residual_load(frames["load"], frames["generation"], zone)
+    return hours.filter(pl.col("local_date") == day).height == delivery_hours(day, zone).height
 
 
 def _ingest_one(

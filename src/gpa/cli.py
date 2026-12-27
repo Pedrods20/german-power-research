@@ -114,7 +114,14 @@ def refresh_inputs(
     if not os.environ.get("GPA_DATA_ROOT"):
         # The fallback holds wind and solar only; the committed history must not take it.
         raise typer.BadParameter("set GPA_DATA_ROOT to an isolated copy of the store")
-    results = pipeline.refresh_inputs(zone, ISSUE_SOURCES, fallback=fallback, lookback_days=days)
+    # The latest residual load a forecast for tomorrow reads is yesterday's.
+    results = pipeline.refresh_inputs(
+        zone,
+        ISSUE_SOURCES,
+        fallback=fallback,
+        lookback_days=days,
+        required_day=_tomorrow(get_zone(zone)) - dt.timedelta(days=2),
+    )
     for result in results:
         typer.echo(str(result))
     if results[-1].outcome is not pipeline.Outcome.WRITTEN:

@@ -615,6 +615,99 @@ def test_both_providers_failing_writes_nothing(monkeypatch: pytest.MonkeyPatch) 
     assert results[-1].outcome is Outcome.FAILED
 
 
+class Quarters:
+    """Complete quarter-hours of load, wind and solar, but for one fuel on one local day."""
+
+    max_window_days: int | None = None
+    datasets: tuple[str, ...] = ("load", "generation")
+
+    def __init__(self, name: str, *, lacking: str = "", held: int = 0, down: bool = False) -> None:
+        self.name, self.lacking, self.held, self.down = name, lacking, held, down
+        self.calls: list[str] = []
+
+    def fetch(self, zone: Zone, dataset: str, start: dt.datetime, end: dt.datetime) -> pl.DataFrame:
+        self.calls.append(dataset)
+        if self.down:
+            raise UpstreamError("503 after retries")
+        day, stop = (
+            dt.datetime.combine(REQUIRED + dt.timedelta(days=n), dt.time(), ZoneInfo(zone.timezone))
+            for n in (0, 1)
+        )
+        stamps = pl.datetime_range(
+            day.astimezone(dt.UTC) - dt.timedelta(days=1),
+            stop.astimezone(dt.UTC),
+            "15m",
+            closed="left",
+            eager=True,
+        )
+        base = pl.DataFrame({"ts_utc": stamps}).select(
+            pl.lit(zone.code).alias("zone"),
+            pl.col("ts_utc").cast(pl.Datetime("us", "UTC")),
+            pl.lit(15, dtype=pl.Int16).alias("resolution_min"),
+        )
+        if dataset == "load":
+            columns = [pl.lit(50_000.0).alias("load_mw"), pl.lit(self.name).alias("source")]
+            return base.with_columns(columns)
+        frames = []
+        for fuel in ("solar", "wind"):
+            rows = base
+            if fuel == self.lacking:
+                missing_from = day.astimezone(dt.UTC) + dt.timedelta(minutes=15 * self.held)
+                rows = rows.filter(pl.col("ts_utc") < missing_from)
+            frames.append(
+                rows.with_columns(
+                    pl.lit(fuel).alias("fuel"),
+                    pl.lit(1_000.0).alias("gen_mw"),
+                    pl.lit(self.name).alias("source"),
+                )
+            )
+        return pl.concat(frames).sort("ts_utc", "fuel")
+
+
+REQUIRED = dt.date(2026, 10, 26)
+
+
+def refresh_for(monkeypatch: pytest.MonkeyPatch, primary: Quarters, backup: Quarters, day=REQUIRED):
+    zone = replace(get_zone("DE-LU"), sources={"load": "primary", "generation": "primary"})
+    install(monkeypatch, [zone], {"primary": primary, "backup": backup})  # type: ignore[dict-item]
+    results = pipeline.refresh_inputs(
+        zone.code, ["load", "generation"], fallback="backup", required_day=day
+    )
+    stored = {name: set(store.read(name, zone.code)["source"]) for name in ("load", "generation")}
+    return results, stored
+
+
+@pytest.mark.parametrize("held", [0, 39, 95])
+def test_a_primary_without_the_solar_of_the_day_needed_yields_to_the_fallback(
+    monkeypatch: pytest.MonkeyPatch, held: int
+) -> None:
+    """The provider answers, with load and wind in full and none or part of the solar."""
+    primary, backup = Quarters("primary", lacking="solar", held=held), Quarters("backup")
+    results, stored = refresh_for(monkeypatch, primary, backup)
+    assert stored == {"load": {"backup"}, "generation": {"backup"}}
+    assert "2026-10-26 incomplete" in results[0].detail
+    assert (results[-1].source, results[-1].outcome) == ("backup", Outcome.WRITTEN)
+
+
+def test_a_complete_primary_is_kept_when_a_day_is_required(monkeypatch: pytest.MonkeyPatch) -> None:
+    backup = Quarters("backup")
+    results, stored = refresh_for(monkeypatch, Quarters("primary"), backup)
+    assert stored == {"load": {"primary"}, "generation": {"primary"}}
+    assert backup.calls == []
+    assert [r.outcome for r in results] == [Outcome.WRITTEN] * 2
+
+
+@pytest.mark.parametrize("backup", [{"lacking": "solar"}, {"down": True}])
+def test_the_primary_is_kept_when_the_fallback_cannot_complete_the_day(
+    monkeypatch: pytest.MonkeyPatch, backup: dict[str, object]
+) -> None:
+    """The run goes on, so that the naive forecasts still get their prices."""
+    primary = Quarters("primary", lacking="solar")
+    results, stored = refresh_for(monkeypatch, primary, Quarters("backup", **backup))  # type: ignore[arg-type]
+    assert stored == {"load": {"primary"}, "generation": {"primary"}}
+    assert (results[-1].source, results[-1].outcome) == ("primary", Outcome.WRITTEN)
+
+
 def test_the_real_zone_can_refresh_every_issue_input_from_smard() -> None:
     from gpa.forecast.provenance import ISSUE_SOURCES
     from gpa.sources import REGISTRY

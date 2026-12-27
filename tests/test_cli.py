@@ -795,6 +795,26 @@ def test_refresh_inputs_exit_code_follows_the_last_provider(
     assert runner.invoke(app, ["refresh-inputs"]).exit_code == 1
 
 
+def test_refresh_inputs_asks_for_the_day_before_the_auction_day(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """At 23:30Z it is already the next day in the market: delivery is two days after
+    the last complete one, whatever the UTC date says."""
+    from gpa import pipeline
+
+    asked = {}
+
+    def record(*_: object, **options: object) -> list[pipeline.IngestResult]:
+        asked.update(options)
+        return [pipeline.IngestResult("DE-LU", "price", "smard", pipeline.Outcome.WRITTEN)]
+
+    monkeypatch.setattr(pipeline, "refresh_inputs", record)
+    now = dt.datetime(2026, 12, 25, 23, 30, tzinfo=dt.UTC)
+    monkeypatch.setattr("gpa.forecast.ledger.now_utc", lambda: now)
+    assert runner.invoke(app, ["refresh-inputs"]).exit_code == 0
+    assert asked["required_day"] == dt.date(2026, 12, 25)
+
+
 def test_an_issue_records_the_provider_behind_its_rows(
     issuable: dict[str, dt.datetime], tmp_path: Path
 ) -> None:
