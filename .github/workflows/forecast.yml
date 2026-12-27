@@ -82,8 +82,9 @@ jobs:
           cp -a data/curated/. "$GPA_DATA_ROOT/"
 
       - name: Refresh the series an issue reads
-        # Energy-Charts, or SMARD for all three series when it fails. Each issue's
-        # manifest records the provider of every row it read.
+        # Energy-Charts, or SMARD for all three series when it fails or lacks part of
+        # yesterday. Each issue's manifest records the provider of every row it read,
+        # and names a control area whose solar was estimated.
         run: gpa refresh-inputs --zone DE-LU --days "$FORECAST_LOOKBACK" --fallback smard
 
       - name: Validate the isolated inputs

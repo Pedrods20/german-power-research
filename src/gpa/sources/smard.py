@@ -3,12 +3,14 @@
 Two uses. Monthly generation by fuel feeds the generation mix, which reads this instead of
 Energy-Charts because that gas series is below the regulator's in most months from 2020 to
 2025. Quarter-hour prices, load, wind and solar are the fallback for a forecast run that
-Energy-Charts cannot serve.
+Energy-Charts cannot serve. There, solar one control area has not published for the last
+finished day is estimated from the other three, under a ``source`` of its own.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import logging
 from collections.abc import Callable
 from typing import Any, Final
 from zoneinfo import ZoneInfo
@@ -18,10 +20,12 @@ import polars as pl
 
 from gpa.reference import GENERATION_MONTHLY_SCHEMA
 from gpa.schema import UTC_DATETIME, empty_frame
-from gpa.sources.base import UpstreamError, fetch_json, http_client
+from gpa.sources.base import SourceError, UpstreamError, fetch_json, http_client
 from gpa.zones import Zone
 
-__all__ = ["SERIES", "SmardSource", "fetch_generation_monthly"]
+__all__ = ["ESTIMATED", "SERIES", "SmardSource", "fetch_generation_monthly"]
+
+log = logging.getLogger(__name__)
 
 _BASE: Final = "https://www.smard.de/app/chart_data"
 _TIMEZONE: Final = ZoneInfo("Europe/Berlin")
@@ -48,7 +52,8 @@ _ENDED: Final = frozenset({1224})
 
 _PRICE: Final = 4169
 _LOAD: Final = 410
-_FORECAST_FUELS: Final[dict[str, tuple[int, ...]]] = {"wind": (4067, 1225), "solar": (4068,)}
+_SOLAR: Final = 4068
+_FORECAST_FUELS: Final[dict[str, tuple[int, ...]]] = {"wind": (4067, 1225), "solar": (_SOLAR,)}
 """Onshore and offshore wind, and solar: the only generation a forecast reads."""
 
 _QUARTER_HOURS_FROM: Final = dt.datetime(2025, 9, 30, 22, tzinfo=dt.UTC)
@@ -57,6 +62,26 @@ _QUARTER_HOURS_FROM: Final = dt.datetime(2025, 9, 30, 22, tzinfo=dt.UTC)
 _REGIONS: Final = {"DE-LU": ("DE-LU", "DE")}
 """Zone to price region and power region: the price is the zone's, the power is Germany's,
 the same boundaries the Energy-Charts adapter requests."""
+
+
+_AREAS: Final = ("50Hertz", "Amprion", "TenneT", "TransnetBW")
+"""The four control areas; their solar adds up to the German series."""
+
+ESTIMATED: Final = "smard-estimate:"
+"""Prefix of ``source`` on a row whose German solar holds one estimated area, then its name."""
+
+_SHARE_DAYS: Final = 7
+"""Days that set the area's share: the most recent ones complete in all four areas."""
+
+_SHARE_WINDOW: Final = 14
+"""Days before the estimated one among which they are looked for, so an area that also lacks
+the days just before can still be estimated."""
+
+_ESTIMATE_AFTER: Final = dt.time(3)
+"""Market time from which an area still missing for yesterday is estimated. The German file
+with the whole of the day before was created at 00:31 UTC on the days it was observed; a run
+before this hour leaves the gap, so a later one can read the published value. The scheduled
+workflow waits until the same hour."""
 
 
 class SmardSource:
@@ -75,7 +100,18 @@ class SmardSource:
         if zone.code not in _REGIONS:
             raise UpstreamError(f"zone {zone.code} has no SMARD region")
         with http_client() as client:
-            return _quarter_hours(lambda path: _get(client, path), zone, dataset, start, end)
+
+            def get(path: str) -> dict[str, Any]:
+                return _get(client, path)
+
+            frame = _quarter_hours(get, zone, dataset, start, end)
+            if dataset != "generation":
+                return frame
+            try:
+                return _estimate_solar(get, frame, start, end)
+            except SourceError as exc:
+                log.warning("solar left as published: %s", exc)
+                return frame
 
 
 def _quarter_hours(
@@ -112,6 +148,82 @@ def _quarter_hours(
         *columns,
         pl.lit("smard").alias("source"),
     ).sort("ts_utc", *(c for c in columns if c == "fuel"))
+
+
+def _estimate_solar(
+    get: Callable[[str], dict[str, Any]],
+    frame: pl.DataFrame,
+    start: dt.datetime,
+    end: dt.datetime,
+) -> pl.DataFrame:
+    """Complete the last finished local day of German solar when one control area lacks it.
+
+    The missing area is the sum of the other three times its share of their energy over the
+    seven most recent days that are complete in all four areas, among the 14 before. Published
+    German values stay as they are. With two areas missing, or fewer than seven such days,
+    nothing is estimated.
+    """
+    now = end.astimezone(_TIMEZONE)
+    day = now.date() - dt.timedelta(days=1)
+    if frame.is_empty() or now.time() < _ESTIMATE_AFTER:
+        return frame
+    solar = frame.filter(pl.col("fuel") == "solar")
+    known = {int(moment.timestamp() * 1000) for moment in solar["ts_utc"]}
+    wanted = _day(day)
+    if known.issuperset(wanted) or start.timestamp() * 1000 > wanted[0]:
+        return frame
+    window = [_day(day - dt.timedelta(days=n)) for n in range(1, _SHARE_WINDOW + 1)]
+    first, last = (dt.datetime.fromtimestamp(t / 1000, dt.UTC) for t in (window[-1][0], wanted[-1]))
+    areas = {
+        area: _weeks(get, _SOLAR, area, first, last + dt.timedelta(minutes=15)) for area in _AREAS
+    }
+    missing = [area for area in _AREAS if not areas[area].keys() >= set(wanted)]
+    complete = [d for d in window if all(found.keys() >= set(d) for found in areas.values())]
+    if len(missing) != 1 or len(complete) < _SHARE_DAYS:
+        log.warning(
+            "no estimate of solar for %s: areas missing %s, complete days before %d",
+            day,
+            missing,
+            len(complete),
+        )
+        return frame
+    before = [t for quarters in complete[:_SHARE_DAYS] for t in quarters]
+    others = [found for area, found in areas.items() if area not in missing]
+    reference = sum(found[t] for found in others for t in before)
+    if reference <= 0:
+        return frame
+    lacking = areas[missing[0]]
+    share = sum(lacking[t] for t in before) / reference
+    rows = []
+    for moment in sorted(set(wanted) - known):
+        rest = sum(found[moment] for found in others)
+        published = lacking.get(moment)
+        rows.append(
+            {
+                "_epoch": moment,
+                "gen_mw": 4.0 * (rest + (share * rest if published is None else published)),
+                "source": f"{ESTIMATED}{missing[0]}" if published is None else "smard",
+            }
+        )
+    log.info("solar of %s on %s estimated at %.1f%% of the others", missing[0], day, 100 * share)
+    moments = pl.from_epoch("_epoch", time_unit="ms").dt.replace_time_zone("UTC")
+    added = pl.DataFrame(rows).select(
+        pl.lit(frame["zone"][0]).alias("zone"),
+        moments.cast(UTC_DATETIME).alias("ts_utc"),
+        pl.lit(15, dtype=pl.Int16).alias("resolution_min"),
+        pl.lit("solar").alias("fuel"),
+        "gen_mw",
+        "source",
+    )
+    return pl.concat([frame, added]).sort("ts_utc", "fuel")
+
+
+def _day(day: dt.date) -> list[int]:
+    """Every quarter-hour of one local day, in epoch milliseconds: 92, 96 or 100 of them."""
+    first, last = (
+        dt.datetime.combine(day + dt.timedelta(days=n), dt.time(), _TIMEZONE) for n in (0, 1)
+    )
+    return list(range(int(first.timestamp() * 1000), int(last.timestamp() * 1000), 900_000))
 
 
 def _weeks(

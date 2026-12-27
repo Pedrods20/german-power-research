@@ -183,8 +183,9 @@ def refresh_inputs(
     """Refresh a forecast run's inputs from one provider, or all of them from ``fallback``.
 
     Nothing is written until every dataset has arrived, so one run never mixes providers
-    in the window it fetched. The first failure ends an attempt: a provider that is down
-    would otherwise spend the job's time on retries the fallback needs.
+    in the window it fetched; a value the fallback estimates carries its own ``source``. The
+    first failure ends an attempt: a provider that is down would otherwise spend the job's
+    time on retries the fallback needs.
 
     A provider that answers without the whole residual load of ``required_day``, the local
     day the forecast needs, also yields to the fallback. If that one lacks it too, the first
