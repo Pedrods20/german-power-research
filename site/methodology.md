@@ -38,8 +38,8 @@ The [market view](./) turns on a distinction that is easy to lose:
   a battery charges at the day's low and discharges at its high wherever in the
   day those happen to fall. Since October 2025 each hour is the average of its
   four quarter-hour prices: quarter-hour extremes are wider by construction, and
-  measuring them would have widened the 2026 range by about 16% with no change
-  in the market.
+  measuring them would have widened the 2026 range, through 2 December, by about
+  14% with no change in the market.
 
 A day is complete at 23 observed hours, which is what the spring clock change
 leaves. Partial days are dropped rather than scaled, because a day the provider
@@ -402,8 +402,8 @@ calibration for this project's own figures:
 
 - NREL Annual Technology Baseline 2024, utility-scale battery storage —
   [atb.nlr.gov](https://atb.nlr.gov/electricity/2024/utility-scale_battery_storage)
-- BloombergNEF, 2025 Lithium-Ion Battery Price Survey, published 9 December 2025 —
-  [about.bnef.com](https://about.bnef.com/insights/clean-transport/lithium-ion-battery-pack-prices-fall-to-108-per-kilowatt-hour-despite-rising-metal-prices-bloombergnef/)
+- BloombergNEF, 2026 Battery Price Survey, published 1 December 2026 —
+  [about.bnef.com](https://about.bnef.com/insights/clean-transport/battery-pack-prices-rise-5-to-117-per-kilowatt-hour-as-storage-demand-and-policy-changes-push-up-costs-bloombergnef/)
 
 ## Limitations
 

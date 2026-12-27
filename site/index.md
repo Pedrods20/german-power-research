@@ -220,8 +220,8 @@ versus ${eur(foresight(last.year).eur_per_mw_day)} EUR/MW per day in ${last.year
 
 Quarter-hour products, traded since October 2025, raise the day-ahead arbitrage
 ceiling by ${share(quarterUplift(1))} for a 1-hour battery and
-${share(quarterUplift(4))} for a 4-hour one, against the 16% by which they widen
-the daily price range. Balancing capacity has paid more
+${share(quarterUplift(4))} for a 4-hour one, against the 18% by which they widen
+the daily price range on the same days. Balancing capacity has paid more
 than arbitrage. Since November 2020, aFRR up and down averaged EUR
 ${eur(stack("all", "afrr").eur_per_mw_day)}/MW a day and FCR
 ${eur(stack("all", "fcr").eur_per_mw_day)}, against
@@ -267,13 +267,13 @@ requires prequalification.
   gas spike came in the fourth quarter).
 - **Sources:** Energy-Charts (Fraunhofer ISE, CC BY 4.0), which republishes
   ENTSO-E and SMARD data; Bundesnetzagentur | SMARD.de (CC BY 4.0) for the
-  monthly generation mix; and regelleistung.net, the German TSOs' balancing
+  monthly generation mix and as the pilot's second source; and regelleistung.net, the German TSOs' balancing
   platform. [Definitions and assumptions](./methodology).
 
 ## Author
 
 Pedro Cabral, power market analyst covering Brazil, Chile and Argentina, with
-independent research on the Dutch and German markets. Hands-on experience in PPA
+independent research on the Dutch, German and Danish markets. Hands-on experience in PPA
 negotiation and energy procurement for data centres.
 
 [All projects](https://pedrocabral.io/) · [Research repository](https://github.com/Pedrods20/german-power-research) · [GitHub profile](https://github.com/Pedrods20)

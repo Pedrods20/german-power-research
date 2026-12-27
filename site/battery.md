@@ -291,7 +291,7 @@ ${qhRows[0].quarter.days} days (${qhRows[0].quarter.sample_start} to
 ${qhRows[0].quarter.sample_end}), trading quarter-hours instead of hours raises
 the perfect-foresight margin by ${pct(upliftAt(qhOneHour, "perfect_foresight"))} for
 a 1-hour battery and ${pct(upliftAt(qhFourHours, "perfect_foresight"))} for a 4-hour
-one. Quarter-hour extremes widen the daily price range by about 16%, but a
+one. On those days, quarter-hour extremes widen the daily price range by about 18%, but a
 battery that moves energy over several hours captures only part of that: the
 shorter the battery, the more the finer products are worth. A rule that repeats
 the previous day's quarter-hours keeps most of the gain. The forecast on this site

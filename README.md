@@ -26,7 +26,7 @@ Forecast-based dispatch underperformed its strongest naive comparator on 827 of 
 - Data: Energy-Charts (Fraunhofer ISE), which republishes ENTSO-E and SMARD figures, the monthly generation mix from Bundesnetzagentur | SMARD.de, and German balancing auction results from regelleistung.net, versioned in the repository.
 - Forecast: walk-forward from 2020, using lagged inputs intended to be available by the 12:00 day-ahead auction gate, scored against LightGBM and three naive benchmarks. Published figures come from a frozen, content-addressed release that CI checks on every build.
 - Battery: dynamic-programming dispatch on the forecast, settled at realised prices; 1 MW at 1, 2 and 4 MWh, 90% round trip.
-- Prospective pilot: since 23 September 2026 a scheduled job issues the forecast and the three naive comparators before each gate and archives the inputs each one used.
+- Prospective pilot: since 23 September 2026 a scheduled job issues the forecast and the three naive comparators before each gate and archives the inputs each one used. It reads Energy-Charts first and SMARD second, and can estimate one missing control area's solar from the other three, as described in the [methodology](https://pedrocabral.io/german-power-research/methodology).
 - Stack: Python (Polars, NumPy, LightGBM), Observable Framework, GitHub Actions.
 
 ## Scope
@@ -35,7 +35,7 @@ The retrospective evaluation uses data inspected during development and subject 
 
 ## Author
 
-Pedro Cabral, power market analyst covering Brazil, Chile and Argentina, with independent research on the Dutch and German markets. Hands-on experience in PPA negotiation and energy procurement for data centres. [GitHub](https://github.com/Pedrods20)
+Pedro Cabral, power market analyst covering Brazil, Chile and Argentina, with independent research on the Dutch, German and Danish markets. Hands-on experience in PPA negotiation and energy procurement for data centres. [GitHub](https://github.com/Pedrods20)
 
 <details>
 <summary>Reproduce</summary>
