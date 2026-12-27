@@ -257,8 +257,8 @@ that gap with commercial forecasts issued before the gate.
   model across hours, with the hour as a feature. The naive forecasts repeat the
   previous day, the previous week or the last similar day: what a desk falls
   back on without a model.
-- **Data handling:** only complete hours enter the panel, and missing
-  observations stay missing. The two occurrences of the autumn clock-change hour
+- **Data handling:** only complete hours enter the panel, and observations
+  missing from this test stay missing. The two occurrences of the autumn clock-change hour
   are averaged. Stored inputs carry the providers' latest revisions, so the
   exact values visible at each historical gate cannot be verified.
 
@@ -339,13 +339,29 @@ source publishes them only after the gate, as explained above.
 **Two data sources.** Each run reads prices, load, wind and solar from one
 provider for the days since the last monthly refresh: Energy-Charts first and,
 since 26 December 2026, [SMARD](https://www.smard.de/), the regulator's platform,
-second. One run never mixes the two within that window, and each issue records
-the provider of the rows it read. In a check on 19 deliveries from 3 to 24
+second. SMARD is read when Energy-Charts does not have every hour up to the end of
+the day before the auction. One run never mixes the two within that window, and
+each issue records the provider of the rows it read. In a check on 19 deliveries from 3 to 24
 December 2026, replacing one provider with the other moved the Ridge forecast by
 0.16 EUR/MWh on average and by at most 1.82 in any hour. Of the
 ${ledgerStatus.arms.find((d) => d.model === "ridge")?.issued ?? 0} Ridge forecasts
 issued so far, **${ledgerStatus.arms.find((d) => d.model === "ridge")?.fallback_days ?? 0}**
 read SMARD.
+
+**One estimated input.** SMARD's German solar is the sum of four control areas.
+When exactly one area has no complete figure for the day before the auction, a run
+from 03:00 market time estimates its solar: the output of the other three, times
+the area's share of their output over the seven most recent days that are complete
+in all four, among the 14 before. Nothing else is ever estimated, and the record of
+the issue labels the estimated rows. The step was added during the pilot. In a
+retrospective check on 723 deliveries from January 2025 to December 2026, leaving
+out each area in turn and taking the share from the seven days just before, it moved
+the Ridge forecast by 0.16 EUR/MWh on average and by at most 3.55 in any hour, and
+the mean absolute error was 24.73 EUR/MWh with or without it. The
+[methodology](./methodology) also gives the effect of taking seven earlier days. Of the
+Ridge forecasts issued so far,
+**${ledgerStatus.arms.find((d) => d.model === "ridge")?.estimated_days ?? 0}** used an
+estimate.
 
 The table counts the delivery days with a forecast issued before the gate, out of
 all calendar days in the period, including those without a forecast:

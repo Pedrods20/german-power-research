@@ -96,6 +96,32 @@ quarter-hour, which is stored as average MW (four times the MWh). Its realised s
 usually arrives once a day, after midnight. The manifest of each issue lists the
 provider, row count and time span behind every series.
 
+The pilot estimates one input, in one case. German solar on SMARD is the sum of four
+control areas: 50Hertz, Amprion, TenneT and TransnetBW. When exactly one of them lacks
+part of the day before the auction, its missing quarter-hours are estimated as
+
+- the output of the other three areas in the same quarter-hour, times
+- the area's share: its energy over seven earlier days, divided by theirs.
+
+The seven are the most recent days complete in all four areas, among the 14 before the
+estimated one. With fewer than seven, or when the other three are not complete on the day
+itself, nothing is estimated. Ridge is issued only when that day is complete.
+Runs before 03:00 market time leave the gap for the published figure. Values SMARD has
+published are never replaced. The manifest lists estimated rows under a source of their
+own, such as `smard-estimate:Amprion`, with their number and time span. No estimate
+enters the committed store or the retrospective benchmark.
+
+The estimate assumes that the areas keep the proportions of those seven days, so it errs
+when the weather differs between them. It was checked against SMARD's published values for
+723 deliveries from January 2025 to December 2026, with each area left out in turn. With
+the share from the seven days just before, it missed German solar energy for the day by
+5.1% on average and by up to 44%, on a December day. The Ridge forecast moved by 0.16
+EUR/MWh on average and by at most 3.55 in any hour. By calendar month, the average effect
+ran from 0.08 in January to 0.20 in July. With the seven days moved back by one to seven
+days, the average miss was 5.2% to 5.4%, and Ridge moved by 0.16 to 0.17 EUR/MWh on
+average and by at most 3.62 in any hour. The check uses the values SMARD shows today,
+which may have been revised since each auction.
+
 Every row in the committed interval store records Energy-Charts as its source. The
 retrospective archive and the prospective run read the same provider, except where
 an issue records SMARD; what separates them is the publication vintage each can
@@ -121,7 +147,8 @@ between trading days.
 - Energy is always `MW * interval minutes / 60`.
 - Historical daily prices are duration-weighted; the monthly generation mix uses
   the regulator's monthly energy totals.
-- Incomplete observations remain visible as incomplete; they are not filled.
+- Incomplete observations in the committed store remain visible as incomplete; they are
+  not filled. The prospective pilot's one estimated input is described above.
 
 The European price history handles the transition from hourly to quarter-hourly
 products on a per-window basis. The published forecast remains an hourly
@@ -294,7 +321,7 @@ reason each one was chosen and what it costs the result.
 | Hyperparameter selection | Frozen on a validation window preceding the test period | Selection inside the evaluation window reports a tuned fit as out-of-sample | Published scores would be optimistically biased |
 | Evaluation stance | Retrospective development benchmark on already-inspected history | The sample was examined during development | Not an untouched holdout; a prospective ledger is still required |
 | Common sample | All five strategies scored on identical days and hours | Prevents a model from winning by being evaluated on easier cells | Comparisons would not be like-for-like |
-| Missing data | Left missing; incomplete intervals excluded, never imputed | A provider gap is information, not a zero | Fewer scored cells, but no invented observations |
+| Missing data | Left missing; incomplete intervals excluded, never imputed in the committed store or the benchmark. The prospective pilot may estimate one control area's solar for one day | A provider gap is information, not a zero. In the pilot, the other three areas are measured and only the fourth is estimated | Fewer scored cells, but no invented observations in the benchmark. A pilot forecast that used an estimate is labelled; the check moved Ridge by at most 3.62 EUR/MWh in any hour |
 | Costs | Zero in the base case; illustrative non-zero cases rerun separately | Rates are not calibrated German project estimates | Margins are gross of asset-specific costs and of all capital costs |
 | Daily cycling | One charge-then-discharge episode in the headline | The conservative reading of a one-cycle-a-day asset, and the binding constraint on almost every day in the sample | Understates a real German battery, which cycles more than once; the two-episode stress measures by how much, and shows the simple rules earn almost all of the extra margin too |
 | Revenue stack | Day-ahead arbitrage, compared with FCR and aFRR capacity, one market per day | Balancing capacity results are public; intraday prices are not, and activation energy needs data this project does not ingest | Not a revenue estimate for a real battery: continuous intraday, mFRR and activation energy would add revenue, while prequalification, state-of-charge management, costs and bidding risk would reduce it |
