@@ -333,46 +333,45 @@ Plot.plot({
 Since 23 September 2026, a scheduled job issues Ridge and the three naive
 forecasts before each gate and stores the inputs each forecast used. Runs that
 arrive after the gate are refused rather than backdated. A second Ridge arm with
-the operator forecasts, `ridge_da`, found nothing to read in 11 pre-gate runs
-across six delivery days and was retired on 28 September, for the reason above.
+the operator forecasts, `ridge_da`, was retired on 28 September, because this
+source publishes them only after the gate, as explained above.
 
-**Change of protocol: a fallback source.** Energy-Charts failed on 24 and 25
-December 2026, and the deliveries of 25 and 26 December have no forecast. They
-stay missing. Since that outage, a run that cannot read Energy-Charts reads
-prices, load, wind and solar from [SMARD](https://www.smard.de/), the
-regulator's platform, for the days since the last monthly refresh. One run never
-mixes the two providers within that window, and each issue records the provider
-of the rows it read. In a check on 19 deliveries from 3 to 24 December 2026,
-replacing one provider with the other moved the Ridge forecast by 0.16 EUR/MWh
-on average and by at most 1.82 in any hour. Of the
-${ledgerStatus.arms.find((d) => d.model === "ridge")?.issued ?? 0} days Ridge has
-been issued, **${ledgerStatus.arms.find((d) => d.model === "ridge")?.fallback_days ?? 0}**
-used the fallback.
+**Two data sources.** Each run reads prices, load, wind and solar from one
+provider for the days since the last monthly refresh: Energy-Charts first and,
+since 26 December 2026, [SMARD](https://www.smard.de/), the regulator's platform,
+second. One run never mixes the two within that window, and each issue records
+the provider of the rows it read. In a check on 19 deliveries from 3 to 24
+December 2026, replacing one provider with the other moved the Ridge forecast by
+0.16 EUR/MWh on average and by at most 1.82 in any hour. Of the
+${ledgerStatus.arms.find((d) => d.model === "ridge")?.issued ?? 0} Ridge forecasts
+issued so far, **${ledgerStatus.arms.find((d) => d.model === "ridge")?.fallback_days ?? 0}**
+read SMARD.
 
-Each delivery day counts once, at the best outcome any attempt reached:
+The table counts the delivery days with a forecast issued before the gate, out of
+all calendar days in the period, including those without a forecast:
 
 ```js
 const ledgerStatus = await FileAttachment("data/ledger_status.json").json();
 ```
 
 ```js
-ledgerStatus.arms.length
-  ? Inputs.table(ledgerStatus.arms, {
-      columns: ["model", "days", "issued", "partial", "abstained", "late", "failed", "first_delivery", "last_delivery"],
-      header: {model: "Arm", days: "Days tried", first_delivery: "First day", last_delivery: "Latest day"},
-      layout: "auto", select: false
-    })
-  : html`<p class="note">No attempt records in this build.</p>`
+// Every calendar day from the first to the latest delivery, with or without a forecast.
+const pilotRows = ledgerStatus.arms.map((d) => ({
+  Forecast: label(d.model),
+  "Days with a forecast": d.issued,
+  "Days in the period": Math.round((Date.parse(d.last_delivery) - Date.parse(d.first_delivery)) / 864e5) + 1,
+  "Period starts": d.first_delivery,
+  "Period ends": d.last_delivery,
+}));
 ```
 
 ```js
-const best = ledgerStatus.arms.find((d) => d.model === "ridge")?.best_window;
-const windowText = best
-  ? `Ridge’s best window so far reached ${best.issued} of ${best.days} days (${(100 * best.issued / best.days).toFixed(1)}%), first over deliveries ${best.start} to ${best.end}. The target has ${best.issued >= 0.95 * best.days ? "been met" : "yet to be met"}.`
-  : "The pilot has yet to cover six weeks.";
+pilotRows.length
+  ? Inputs.table(pilotRows, {layout: "auto", select: false})
+  : html`<p class="note">No pilot records in this build.</p>`
 ```
 
-<p class="note">Ledger as of ${ledgerStatus.as_of ? ledgerStatus.as_of.slice(0, 16).replace("T", " ") + " UTC" : "—"}; the site is rebuilt on each release, not on each run. The pilot’s target is at least 95% of delivery days issued on time over six consecutive weeks. ${windowText} The pilot tests process reliability. The economic value across seasons remains unmeasured.</p>
+<p class="note">Ledger as of ${ledgerStatus.as_of ? ledgerStatus.as_of.slice(0, 16).replace("T", " ") + " UTC" : "—"}; the site is rebuilt on each release, not on each run. The pilot tests the forecasting process. The economic value across seasons remains unmeasured.</p>
 
 <details>
 <summary>Reproduce</summary>
