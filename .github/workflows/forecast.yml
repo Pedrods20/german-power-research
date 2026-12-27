@@ -74,13 +74,20 @@ jobs:
         run: gpa battery --zone DE-LU --output data/forecast_issues/evaluations
 
       - name: Issue the forecast
+        id: forecast
         run: gpa issue --zone DE-LU --model "$FORECAST_MODEL" --attempt-id "$ATTEMPT_ID"
 
       - name: Issue the naive comparators on the same inputs
+        # They need prices only, so they also run when the model above abstained or
+        # failed. An earlier failure, such as the refresh or the validation, skips
+        # both steps. Every comparator is tried; one without a forecast fails the run.
+        if: ${{ !cancelled() && (steps.forecast.outcome == 'success' || steps.forecast.outcome == 'failure') }}
         run: |
+          missing=0
           for model in $FORECAST_COMPARATORS; do
-            gpa issue --zone DE-LU --model "$model" --attempt-id "$ATTEMPT_ID-$model"
+            gpa issue --zone DE-LU --model "$model" --attempt-id "$ATTEMPT_ID-$model" || missing=1
           done
+          exit "$missing"
 
       - name: Close attempts an earlier failure left open
         if: failure()
