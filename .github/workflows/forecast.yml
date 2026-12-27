@@ -5,10 +5,14 @@ name: Forecast
 
 on:
   schedule:
-    # GitHub delivers these about five hours late, so the slots are set by
-    # arrival: 23:17Z lands near 05:00Z, 02:17Z near 08:00Z, 06:47Z is a
-    # backstop. A slot that finds the day issued records `already_issued` and
-    # passes; one that arrives after the gate with nothing on record fails.
+    # GitHub starts these late, by 4 to 8 hours as a rule and by far more at times,
+    # so the slots are spread from the afternoon before: whatever the delay, one
+    # should arrive between local midnight and the gate. A slot that arrives soon
+    # after midnight waits for the day just ended to be published. One that finds
+    # the day issued records `already_issued` and passes; one that arrives after
+    # the gate with nothing on record fails.
+    - cron: "17 14 * * *"
+    - cron: "17 20 * * *"
     - cron: "17 23 * * *"
     - cron: "17 2 * * *"
     - cron: "47 6 * * *"
@@ -24,7 +28,8 @@ concurrency:
 jobs:
   issue:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Up to three hours of waiting, four on the longest night, then the work itself.
+    timeout-minutes: 270
     env:
       # An isolated copy of the committed store, caught up from its checkpoint.
       GPA_DATA_ROOT: /tmp/gpa-curated
@@ -33,7 +38,24 @@ jobs:
       FORECAST_LOOKBACK: "7"
 
     steps:
+      - name: Wait for yesterday to be published
+        # A forecast reads load, wind and solar to the end of yesterday, German time,
+        # and the providers complete them by 03:00 as a rule. This step comes before the
+        # checkout and the attempt records, so nothing is dated or read until it ends. A
+        # run queued behind it still starts long before the gate.
+        if: github.event_name == 'schedule'
+        run: |
+          wait=$(( $(TZ=Europe/Berlin date -d 'today 03:00' +%s) - $(date +%s) ))
+          if [ "$wait" -gt 0 ]; then
+            echo "Waiting $wait seconds."
+            sleep "$wait"
+          fi
+
       - uses: actions/checkout@v4
+        with:
+          # The tip, not the commit that triggered the run: one that waited or queued
+          # must see what an earlier run issued.
+          ref: ${{ github.ref_name }}
 
       - uses: actions/setup-python@v5
         with:
